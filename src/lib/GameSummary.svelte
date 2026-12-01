@@ -44,7 +44,7 @@
       <p>दो {SEAL.plural} मुक़ाबले का फ़ैसला करती हैं।</p>
     {:else}
       <p class="eyebrow">Round {lobby.round.number} complete</p>
-      <h2 id="round-result">{playerName(lobby.round.winnerUid ?? '')} earns a Seal of Excellence</h2>
+      <h2 id="round-result">{playerName(lobby.round.winnerUid ?? '')} earns a Muhar Jodha Ri</h2>
       <p>
         {lobby.round.endReason === 'three-empty-supplies'
           ? 'माल के तीन भंडार खाली हो गए।'
@@ -121,7 +121,7 @@
           <div class="score-components">
             <span class="camel-total">
               <img src={componentImage('camel')} alt="" />
-              Herd: {lobby.round.herds[player.uid]?.length ?? 0} camels
+              Herd: {lobby.round.herds[player.uid]?.length ?? 0} cows
             </span>
             <span class="score-seals">
               {#each Array(2) as _, sealIndex}

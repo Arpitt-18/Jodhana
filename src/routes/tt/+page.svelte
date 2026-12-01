@@ -214,7 +214,7 @@
   }
 
   function label(kind: Good | 'camel'): string {
-    return kind === 'camel' ? 'Camel' : kind[0].toUpperCase() + kind.slice(1);
+    return kind === 'camel' ? 'गाय' : kind[0].toUpperCase() + kind.slice(1);
   }
 
   function activityDescription(activity: GameActivity): string {
