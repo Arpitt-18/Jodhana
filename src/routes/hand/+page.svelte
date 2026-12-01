@@ -1,0 +1,309 @@
+<script lang="ts">
+  import { goodLabel, GAME_TITLE } from '$lib/config';
+  import '@fontsource/atkinson-hyperlegible/400.css';
+  import '@fontsource/atkinson-hyperlegible/700.css';
+  import '@fontsource/cormorant-garamond/700.css';
+  import { base } from '$app/paths';
+  import { onMount } from 'svelte';
+  import PieceArt from '$lib/PieceArt.svelte';
+  import TokenStack from '$lib/TokenStack.svelte';
+  import { initializeFirebase } from '$lib/firebase';
+  import { createGameRepository, type GameRepository } from '$lib/game-repository';
+  import { reduceGame, type Card, type GameState, type Token } from '$lib/jaipur-rules';
+  import { isRoomCode, normalizeRoomCode } from '$lib/room-code';
+
+  const buildHash = (import.meta.env.VITE_GIT_HASH ?? 'local').slice(0, 7);
+  let gameId = $state('');
+  let seat = $state<1 | 2>();
+  let uid = $state('');
+  let displayName = $state('');
+  let repository = $state<GameRepository>();
+  let game = $state<GameState>(reduceGame([]));
+  let status = $state<'connecting' | 'syncing' | 'synced' | 'error'>('connecting');
+  let statusText = $state('मेज़ से जुड़ रहे हैं…');
+  let busy = $state(false);
+
+  const componentImage = (kind: 'card-back' | 'camel') => `${base}/components/${kind}.webp`;
+  const player = () => game.players.find((candidate) => candidate.uid === uid);
+  const isActive = () =>
+    game.round?.status === 'active' && game.round.activeUid === uid && !game.pendingDraw;
+  const intent = () => game.tabletopIntents[uid] ?? { selectedReturnIds: [], exchangeLoads: {} };
+  const loadedReturnIds = () => Object.values(intent().exchangeLoads);
+  const selectedReturnIds = () => intent().selectedReturnIds;
+  const selectedCount = () => selectedReturnIds().length;
+  const ownedTokens = (): Token[] => game.round ? [
+    ...(game.round.ownedGoodsTokens[uid] ?? []),
+    ...(game.round.ownedBonusTokens[uid] ?? [])
+  ] : [];
+  const tokenTotal = () => ownedTokens().reduce((total, token) => total + token.value, 0);
+  const tokenStep = () => {
+    const count = Math.min(ownedTokens().length, 6);
+    return count <= 1 ? 0 : Math.min(1.05, 6.2 / (count - 1));
+  };
+
+  onMount(async () => {
+    const params = new URLSearchParams(location.search);
+    gameId = normalizeRoomCode(params.get('gameId') ?? '');
+    const requestedSeat = Number(params.get('seat'));
+    seat = requestedSeat === 1 || requestedSeat === 2 ? requestedSeat : undefined;
+    if (!isRoomCode(gameId) || !seat) {
+      status = 'error';
+      statusText = 'यह हाथ लिंक अधूरा है। मेज़ पर QR कोड फिर स्कैन करें।';
+      return;
+    }
+    try {
+      const services = await initializeFirebase();
+      uid = services.auth.currentUser?.uid ?? '';
+      displayName = localStorage.getItem(`jaipur:${gameId}:${uid}:name`) ?? '';
+      attach(services.db);
+      status = 'synced';
+      statusText = displayName ? 'निजी हाथ जुड़ गया' : 'अपना व्यापारी नाम चुनें';
+    } catch (error) {
+      fail(error);
+    }
+  });
+
+  function attach(db: Parameters<typeof createGameRepository>[0]) {
+    const attached = createGameRepository(db, gameId, uid);
+    repository = attached;
+    attached.subscribe(
+      (events) => game = reduceGame(events),
+      fail,
+      (next) => {
+        status = next === 'synced' ? 'synced' : 'syncing';
+        statusText = next === 'synced' ? 'निजी हाथ जुड़ गया' : 'हाथ समकालिक हो रहा है…';
+      }
+    );
+  }
+
+  function fail(error: unknown) {
+    status = 'error';
+    statusText = error instanceof Error ? error.message : 'Could not connect this hand';
+  }
+
+  async function join() {
+    if (!repository || !displayName.trim() || !seat || busy) return;
+    busy = true;
+    try {
+      await repository.append('player/joined', { displayName: displayName.trim(), seat });
+      await repository.append('player/ready', { ready: true });
+      localStorage.setItem(`jaipur:${gameId}:${uid}:name`, displayName.trim());
+    } catch (error) {
+      fail(error);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function publishIntent(selectedReturnIds: string[]) {
+    if (!repository || !game.round || !isActive() || busy) return;
+    busy = true;
+    try {
+      await repository.append('tabletop/intent', {
+        selectedReturnIds,
+        exchangeLoads: intent().exchangeLoads,
+        roundNumber: game.round.number,
+        turnNumber: game.round.turnNumber
+      });
+    } catch (error) {
+      fail(error);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function toggle(card: Card) {
+    if (!isActive() || loadedReturnIds().includes(card.id)) return;
+    const selected = selectedReturnIds();
+    void publishIntent(
+      selected.includes(card.id)
+        ? selected.filter((id) => id !== card.id)
+        : [...selected, card.id]
+    );
+  }
+
+  function cardLabel(card: Card): string {
+    return goodLabel(card.kind);
+  }
+</script>
+
+<svelte:head>
+  <title>जोधाणा — निजी हाथ</title>
+  <meta name="description" content="साझा जोधाणा मेज़ के लिए आपका निजी हाथ नियंत्रक।" />
+</svelte:head>
+
+<main class="hand-controller" data-e2e-hand-controller>
+  <header>
+    <img src={componentImage('card-back')} alt="" />
+    <div>
+      <span>Tabletop {gameId || '•••••'} · Player {seat ?? '—'}</span>
+      <h1>आपका निजी हाथ</h1>
+    </div>
+    <strong class:active={isActive()}>{isActive() ? 'आपकी चाल' : 'मेज़ देखें'}</strong>
+  </header>
+
+  {#if !player()}
+    <form onsubmit={(event) => { event.preventDefault(); void join(); }}>
+      <label>
+        आपका व्यापारी नाम
+        <input maxlength="32" autocomplete="name" bind:value={displayName} />
+      </label>
+      <button type="submit" disabled={busy || !displayName.trim()}>यह जगह लें</button>
+      <p>आपके कार्ड इस फ़ोन पर निजी रहते हैं। सारा सार्वजनिक खेल मेज़ पर होता है।</p>
+    </form>
+  {:else if !game.round}
+    <section class="waiting">
+      <img src={componentImage('card-back')} alt="" />
+      <h2>{player()?.displayName}, you are seated.</h2>
+      <p>यह स्क्रीन निजी रखें। दूसरा व्यापारी आते ही मेज़ कार्ड बाँटेगी।</p>
+    </section>
+  {:else}
+    <section class="selection-summary" aria-live="polite">
+      <div>
+        <span>{game.round.hands[uid]?.length ?? 0} / 7 cards</span>
+        {#if game.pendingDraw}
+          <strong data-pending-draw={game.pendingDraw.kind}>चाल की पुष्टि मेज़ पर बाकी है</strong>
+        {:else}
+          <strong>{selectedCount()} selected for the table</strong>
+        {/if}
+        <span>{loadedReturnIds().length} placed face-down</span>
+      </div>
+      <button type="button" disabled={!isActive() || selectedCount() === 0 || busy} onclick={() => publishIntent([])}>
+        बिना रखे कार्ड हटाएँ
+      </button>
+    </section>
+
+    <section class="private-tokens" aria-labelledby="private-tokens-heading" data-private-token-tray>
+      <div>
+        <h2 id="private-tokens-heading">आपके टोकन</h2>
+        <strong>{ownedTokens().length} worth {tokenTotal()} points</strong>
+      </div>
+      {#if ownedTokens().length > 0}
+        <span class="private-earned-chip-row" aria-hidden="true">
+          <TokenStack
+            tokens={ownedTokens().slice(-6)}
+            direction="horizontal"
+            usage="private"
+            stepRem={tokenStep()}
+          />
+        </span>
+      {:else}
+        <span class="no-tokens">अभी कोई टोकन नहीं</span>
+      {/if}
+    </section>
+
+    <section class="private-cards" aria-labelledby="private-cards-heading">
+      <h2 id="private-cards-heading">माल</h2>
+      <p>जो कार्ड लौटाने या बेचने हैं उन्हें दबाएँ, फिर मेज़ पर लक्ष्य या टोकन ढेर चुनें।</p>
+      <div class="card-grid">
+        {#each game.round.hands[uid] ?? [] as card}
+          <button
+            type="button"
+            class:selected={selectedReturnIds().includes(card.id)}
+            class:loaded={loadedReturnIds().includes(card.id)}
+            disabled={!isActive() || busy || loadedReturnIds().includes(card.id)}
+            aria-pressed={selectedReturnIds().includes(card.id) || loadedReturnIds().includes(card.id)}
+            aria-label={`${selectedReturnIds().includes(card.id) ? 'Deselect' : 'Select'} ${cardLabel(card)} ${card.id}`}
+            data-private-card-id={card.id}
+            onclick={() => toggle(card)}
+          >
+            <PieceArt kind={card.kind} label={cardLabel(card)} detail={card.id} />
+            {#if loadedReturnIds().includes(card.id)}<span>मेज़ पर</span>{/if}
+          </button>
+        {/each}
+      </div>
+    </section>
+
+    <section class="private-herd" aria-labelledby="private-herd-heading">
+      <div>
+        <h2 id="private-herd-heading">आपका गाय समूह</h2>
+        <strong>{game.round.herds[uid]?.length ?? 0} camels</strong>
+      </div>
+      <div class="camel-row">
+        {#each game.round.herds[uid] ?? [] as camel, index}
+          <button
+            type="button"
+            class:selected={selectedReturnIds().includes(camel.id)}
+            class:loaded={loadedReturnIds().includes(camel.id)}
+            disabled={!isActive() || busy || loadedReturnIds().includes(camel.id)}
+            aria-label={`${selectedReturnIds().includes(camel.id) ? 'Deselect' : 'Select'} camel ${index + 1}`}
+            aria-pressed={selectedReturnIds().includes(camel.id) || loadedReturnIds().includes(camel.id)}
+            data-private-card-id={camel.id}
+            onclick={() => toggle(camel)}
+          >
+            <img src={componentImage('camel')} alt="" />
+            <span>{loadedReturnIds().includes(camel.id) ? 'मेज़ पर' : index + 1}</span>
+          </button>
+        {/each}
+      </div>
+    </section>
+
+    {#if game.round.status === 'complete'}
+      <section class="round-over">
+        <h2>दौर पूरा</h2>
+        <p>नतीजा देखें और मेज़ पर अगला दौर खोलें।</p>
+      </section>
+    {/if}
+  {/if}
+
+  <footer>
+    <span data-status={status}>{statusText}</span>
+    <span>Build {buildHash}</span>
+  </footer>
+</main>
+
+<style>
+  :global(*) { box-sizing: border-box; }
+  :global(html), :global(body) { min-height: 100%; margin: 0; }
+  :global(body) { background: var(--indigo); color: var(--indigo); font-family: var(--font-body); }
+  button, input { font: inherit; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f0b44d; outline-offset: 2px; }
+  .hand-controller { min-height: 100dvh; padding: max(0.8rem, env(safe-area-inset-top)) max(0.8rem, env(safe-area-inset-right)) max(0.7rem, env(safe-area-inset-bottom)) max(0.8rem, env(safe-area-inset-left)); background: linear-gradient(var(--surface), #eadcbf); }
+  header { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: 0.65rem; }
+  header img { width: 3rem; height: 3rem; border-radius: 0.45rem; object-fit: cover; }
+  header span { color: #a6442d; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+  h1, h2 { margin: 0; font-family: var(--font-display); }
+  h1 { font-size: clamp(1.55rem, 7vw, 2.25rem); }
+  h2 { font-size: 1.35rem; }
+  header > strong { padding: 0.35rem 0.55rem; border-radius: 99rem; background: #d8d0bc; font-size: 0.72rem; white-space: nowrap; }
+  header > strong.active { background: #a6442d; color: white; }
+  form, .waiting, .round-over { display: grid; max-width: 32rem; margin: 12vh auto 0; gap: 0.8rem; padding: 1rem; border: 1px solid #9e8a68; border-radius: 1rem; background: var(--surface); box-shadow: 0 0.6rem 1.5rem rgb(0 0 0 / 18%); text-align: center; }
+  form label { display: grid; gap: 0.3rem; font-weight: 700; text-align: left; }
+  input { min-height: 48px; padding: 0.55rem; border: 1px solid #6e756d; border-radius: 0.5rem; }
+  form button, .selection-summary button { min-height: 44px; padding: 0.55rem 0.8rem; border: 0; border-radius: 99rem; background: #a6442d; color: white; font-weight: 700; }
+  button:disabled { opacity: 0.55; }
+  form p, .waiting p { margin: 0; }
+  .waiting > img { width: 6rem; margin: auto; border-radius: 0.7rem; }
+  .selection-summary { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; margin: 0.75rem 0; padding: 0.65rem 0.75rem; border-radius: 0.75rem; background: #315f58; color: white; }
+  .selection-summary > div { display: flex; flex-wrap: wrap; gap: 0.35rem 0.7rem; font-size: 0.78rem; }
+  .selection-summary strong { width: 100%; font-size: 1rem; }
+  .private-tokens { display: grid; min-height: 3.35rem; grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr); align-items: center; gap: 0.65rem; margin-top: 0.65rem; padding: 0.4rem 0.65rem; border: 1px solid #b7aa8d; border-radius: 0.8rem; background: var(--surface); }
+  .private-tokens > div { display: grid; gap: 0.05rem; }
+  .private-tokens h2 { font-size: 1.1rem; }
+  .private-tokens strong { font-size: 0.78rem; }
+  .private-earned-chip-row { display: flex; min-width: 0; height: 2.7rem; align-items: center; justify-content: flex-end; overflow: hidden; padding-right: 0.15rem; }
+  .private-earned-chip-row :global(.token-stack) { --token-stack-chip-size: 2.55rem; --token-stack-step: 1.05rem; }
+  .no-tokens { color: #6e756d; font-size: 0.75rem; text-align: right; }
+  .private-cards, .private-herd { margin-top: 0.75rem; }
+  .private-cards > p { margin: 0.15rem 0 0.55rem; font-size: 0.78rem; }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: 0.5rem; }
+  .card-grid button { position: relative; min-width: 0; aspect-ratio: 1; padding: 0.18rem; overflow: hidden; border: 2px solid #315f58; border-radius: 0.65rem; background: var(--indigo); color: white; }
+  .card-grid button :global(.piece-image) { width: 100%; height: 100%; object-fit: cover; }
+  .card-grid button.selected, .camel-row button.selected { border-color: #f0b44d; box-shadow: 0 0 0 3px #d38b21; transform: translateY(-0.2rem); }
+  .card-grid button.loaded, .camel-row button.loaded { border-color: #315f58; filter: saturate(0.55); }
+  .card-grid button > span { position: absolute; inset: auto 0 0; padding: 0.25rem; background: rgb(24 58 55 / 88%); font-size: 0.7rem; font-weight: 700; }
+  .private-herd > div:first-child { display: flex; align-items: baseline; justify-content: space-between; }
+  .camel-row { display: flex; min-height: 4.2rem; align-items: center; padding: 0.35rem 0; overflow-x: auto; }
+  .camel-row button { position: relative; width: 4rem; height: 4rem; flex: 0 0 auto; margin-right: -0.65rem; padding: 0.12rem; border: 2px solid #a6442d; border-radius: 0.55rem; background: #fff4d6; }
+  .camel-row img { width: 100%; height: 100%; border-radius: 0.4rem; object-fit: cover; }
+  .camel-row span { position: absolute; right: 0.15rem; bottom: 0.15rem; display: grid; min-width: 1.25rem; min-height: 1.25rem; place-items: center; border-radius: 99rem; background: var(--indigo); color: white; font-size: 0.68rem; }
+  footer { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.8rem; color: #315f58; font-size: 0.68rem; font-weight: 700; }
+  footer [data-status='error'] { color: #a3212a; }
+  @media (max-height: 600px) and (orientation: landscape) {
+    .hand-controller { display: grid; grid-template-columns: minmax(0, 1fr) 12rem; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 0.5rem; }
+    header, .selection-summary, footer { grid-column: 1 / 3; margin: 0; }
+    .private-cards { min-height: 0; margin: 0; }
+    .private-herd { margin: 0; }
+    .card-grid { grid-template-columns: repeat(7, minmax(3.2rem, 1fr)); }
+  }
+</style>
