@@ -38,11 +38,11 @@ export const BOT_LABELS = {
 export const CARD_LABELS: Record<string, string> = {
   diamond: 'सोना',
   gold: 'चाँदी',
-  silver: 'चित्तर पत्थर',
+  silver: 'चित्तर',
   cloth: 'बंधेज का कपड़ा',
   spice: 'मथानिया मिर्ची',
   leather: 'नमकीन',
-  camel: 'गौ माता'
+  camel: 'घी की बरनी'
 };
 
 /** माल का लेबल / label for a card id */

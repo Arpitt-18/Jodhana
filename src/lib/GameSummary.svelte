@@ -40,11 +40,11 @@
     <img class="result-seal" src={componentImage('seal')} alt="" />
     {#if isMatchComplete()}
       <p class="eyebrow">मुक़ाबला पूरा</p>
-      <h2 id="round-result" class="match-winner">{playerName(lobby.winnerUid!)} ने जोधाणा जीता</h2>
+      <h2 id="round-result" class="match-winner">{playerName(lobby.winnerUid!)} से गज सिंह जी प्रसन्न हुए!</h2>
       <p>दो {SEAL.plural} मुक़ाबले का फ़ैसला करती हैं।</p>
     {:else}
       <p class="eyebrow">Round {lobby.round.number} complete</p>
-      <h2 id="round-result">{playerName(lobby.round.winnerUid ?? '')} earns a Muhar Jodha Ri</h2>
+      <h2 id="round-result">{playerName(lobby.round.winnerUid ?? '')} को मुहर जोधा री मिली</h2>
       <p>
         {lobby.round.endReason === 'three-empty-supplies'
           ? 'माल के तीन भंडार खाली हो गए।'
@@ -60,7 +60,7 @@
           <dl>
             <div><dt>माल</dt><dd>{score?.goods ?? 0}</dd></div>
             <div><dt>बोनस मूल्य</dt><dd>{score?.bonus ?? 0}</dd></div>
-            <div><dt>गाय बोनस</dt><dd>{score?.camel ?? 0}</dd></div>
+            <div><dt>बरनी बोनस</dt><dd>{score?.camel ?? 0}</dd></div>
             <div><dt>कुल</dt><dd>{score?.total ?? 0}</dd></div>
           </dl>
           <div class="token-ledger" data-token-ledger={player.uid}>
@@ -105,7 +105,7 @@
             {#if camelToken(player.uid)}
               {@const token = camelToken(player.uid)!}
               <div class="token-group camel-award">
-                <span class="token-group-heading"><strong>गाय टोकन:</strong><span>{token.value} का</span></span>
+                <span class="token-group-heading"><strong>बरनी टोकन:</strong><span>{token.value} का</span></span>
                 <span class="collected-tokens">
                   <span
                     class="summary-token"

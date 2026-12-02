@@ -216,7 +216,7 @@
 
     <section class="private-herd" aria-labelledby="private-herd-heading">
       <div>
-        <h2 id="private-herd-heading">आपका गाय समूह</h2>
+        <h2 id="private-herd-heading">आपकी बरनियाँ</h2>
         <strong>{game.round.herds[uid]?.length ?? 0} camels</strong>
       </div>
       <div class="camel-row">

@@ -1359,9 +1359,9 @@
     aria-labelledby="title"
   >
     <p class="eyebrow">दो के लिए एक बाज़ार</p>
-    <h1 id="title">{shellOnly ? 'बाज़ार लगभग तैयार है।' : 'बाज़ार में आएँ।'}</h1>
+    <h1 id="title">{shellOnly ? 'जोधाणा खेल में आपका स्वागत है' : 'बाज़ार में आएँ।'}</h1>
     <p class="lede">
-      दुर्लभ माल इकट्ठा करें, गायों से बदलें, और प्रतिद्वंद्वी से पहले दो {SEAL.plural} कमाएँ।
+      दुर्लभ माल इकट्ठा करें, बरनियों से बदलें, और प्रतिद्वंद्वी से पहले दो {SEAL.plural} कमाएँ।
     </p>
 
     {#if shellOnly}
@@ -1378,7 +1378,7 @@
     {#if !lobby.gameId}
       <form class="join-card" onsubmit={(event) => event.preventDefault()}>
         <label>
-          आपका व्यापारी नाम
+          आपका नाम
           <input maxlength="32" autocomplete="name" bind:value={displayName} />
         </label>
         <div class="create-room">
@@ -1544,7 +1544,7 @@
                     aria-label={pendingDraw?.activeUid === uid
                       ? 'चाल की पुष्टि'
                       : pendingDraw?.kind === 'camels'
-                        ? 'गाय लेने की चाल बाकी'
+                        ? 'बरनी लेने की चाल बाकी'
                         : 'एक कार्ड लेने की चाल बाकी'}
                     data-card-id={card.id}
                     data-pending-draw-card={card.id}
@@ -1552,7 +1552,7 @@
                   >
                     <PieceArt
                       kind="card-back"
-                      label={pendingDraw?.kind === 'camels' ? 'गाय लें' : 'एक कार्ड लें'}
+                      label={pendingDraw?.kind === 'camels' ? 'बरनी लें' : 'एक कार्ड लें'}
                     />
                   </button>
                 {:else if round.activeUid === uid}
@@ -1650,7 +1650,7 @@
             role="img"
             aria-label={`${opponentPlayer()?.displayName ?? 'Opponent'} camel herd`}
           >
-            <span>गाय समूह</span>
+            <span>बरनियाँ</span>
             <span class="camel-pile" aria-hidden="true">
               {#each lobby.round.herds[opponentUid()] ?? [] as camel, index}
                 <img
@@ -1782,7 +1782,7 @@
           </div>
           <div class="own-herd">
             <span class="own-herd-label">
-              <span>आपका गाय समूह</span>
+              <span>आपकी बरनियाँ</span>
             </span>
             {#if lobby.round.activeUid === uid}
               <button
@@ -1792,7 +1792,7 @@
                 class:dragging={draggedReturnSource === 'camel'}
                 type="button"
                 disabled={busy || Boolean(pendingDraw) || status === 'offline' || ownHerdCards().length === 0}
-                aria-label="बदलने के लिए अपने समूह से गाय चुनें या खींचें"
+                aria-label="बदलने के लिए अपनी बरनियों में से बरनी चुनें या खींचें"
                 aria-pressed={Boolean(selectedCamelId)}
                 style={`--herd-span: ${ownCamelStackSpan()}`}
                 onpointerdown={(event) => {
@@ -1827,7 +1827,7 @@
                 class="own-camel-stack"
                 data-herd-destination={uid}
                 role="img"
-                aria-label="आपका गाय समूह"
+                aria-label="आपकी बरनियाँ"
                 style={`--herd-span: ${ownCamelStackSpan()}`}
               >
                 <span
@@ -2058,7 +2058,12 @@
 <style>
   :global(*) { box-sizing: border-box; }
   :global(html) {
-    background: var(--paper);
+    background-color: var(--paper);
+    background-image: url('/components/bg.webp');
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     color: var(--indigo);
     font-family: var(--font-body);
   }
@@ -2096,9 +2101,7 @@
       max(2rem, env(safe-area-inset-right))
       max(2rem, env(safe-area-inset-bottom))
       max(2rem, env(safe-area-inset-left));
-    background:
-      radial-gradient(circle at 50% 18%, rgb(255 255 255 / 75%), transparent 31rem),
-      linear-gradient(145deg, #f8efd9, #e7c98d);
+    background: transparent;
   }
   .hero {
     width: min(62rem, 100%);

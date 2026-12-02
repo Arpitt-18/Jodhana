@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { goodLabel } from '$lib/config';
   import '@fontsource/atkinson-hyperlegible/400.css';
   import '@fontsource/atkinson-hyperlegible/700.css';
   import '@fontsource/cormorant-garamond/700.css';
@@ -214,7 +215,7 @@
   }
 
   function label(kind: Good | 'camel'): string {
-    return kind === 'camel' ? 'गाय' : kind[0].toUpperCase() + kind.slice(1);
+    return goodLabel(kind);
   }
 
   function activityDescription(activity: GameActivity): string {
@@ -696,7 +697,7 @@
             />
           {/each}
         </span>
-        <span>गाय समूह</span>
+        <span>बरनियाँ</span>
       </div>
       <div class="seat-tokens" data-table-tokens={player.uid}>
         <span><strong>{ownedTokens(player.uid).length}</strong> {ownedTokens(player.uid).length === 1 ? 'token' : 'tokens'}</span>
@@ -830,7 +831,7 @@
               >
                 <PieceArt
                   kind="card-back"
-                  label={pendingDraw?.kind === 'camels' ? 'गाय लें' : 'एक कार्ड लें'}
+                  label={pendingDraw?.kind === 'camels' ? 'बरनी लें' : 'एक कार्ड लें'}
                 />
               </button>
             {:else}

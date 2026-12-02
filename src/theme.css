@@ -24,13 +24,13 @@
   /* ---------- माल के रंग / good accents ---------- */
   /* कुंजी (diamond, gold …) मत बदलें — ये कोड के id हैं।
      Only the colour changes; the id on the left is used by the code. */
-  --good-diamond: #8e2f5f;  /* चित्तर पत्थर */
+  --good-diamond: #8e2f5f;  /* चित्तर */
   --good-gold:    #b8860b;  /* सोना */
   --good-silver:  #6b7c88;  /* चाँदी */
   --good-cloth:   #a3245e;  /* बांधेज का कपड़ा */
   --good-spice:   #b4552d;  /* नमकीन */
   --good-leather: #7a4a2b;  /* मोची का चमड़ा */
-  --good-camel:   #a9822f;  /* गाय */
+  --good-camel:   #a9822f;  /* घी की बरनी */
 
   /* ---------- आकार / shape ---------- */
   --radius:    10px;
