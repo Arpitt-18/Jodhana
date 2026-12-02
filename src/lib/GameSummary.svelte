@@ -121,7 +121,7 @@
           <div class="score-components">
             <span class="camel-total">
               <img src={componentImage('camel')} alt="" />
-              Herd: {lobby.round.herds[player.uid]?.length ?? 0} cows
+              बरनियाँ: {lobby.round.herds[player.uid]?.length ?? 0}
             </span>
             <span class="score-seals">
               {#each Array(2) as _, sealIndex}
@@ -131,7 +131,7 @@
                   alt=""
                 />
               {/each}
-              <strong>{lobby.seals[player.uid] ?? 0} / 2 seals</strong>
+              <strong>{lobby.seals[player.uid] ?? 0} / 2 मुहर</strong>
             </span>
           </div>
         </article>

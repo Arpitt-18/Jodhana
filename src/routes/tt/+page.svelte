@@ -222,20 +222,20 @@
     const count = activity.cardIds?.length ?? 0;
     const kinds = activity.cardKinds?.map((kind) => label(kind as Good | 'camel')) ?? [];
     switch (activity.type) {
-      case 'tabletop/created': return 'opened the tabletop';
-      case 'tabletop/intent': return 'adjusted a private selection';
-      case 'game/created': return 'opened the bazaar';
-      case 'bot/added': return 'joined as a client-controlled computer';
-      case 'player/joined': return 'joined the table';
-      case 'player/ready': return activity.ready ? 'is ready' : 'is no longer ready';
-      case 'round/started': return `opened round ${activity.roundNumber ?? ''}`;
-      case 'cards/draw-initiated': return 'started a draw';
-      case 'cards/draw-abandoned': return 'cancelled a draw';
-      case 'cards/taken-one': return `took ${kinds[0] ?? 'a good'}`;
-      case 'cards/taken-camels': return `took all ${count} ${count === 1 ? 'camel' : 'camels'}`;
-      case 'cards/exchanged': return `traded ${count} for ${count}`;
-      case 'cards/sold': return `sold ${count} ${kinds[0] ?? 'goods'}${activity.tokenCount ? ` · ${activity.tokenCount} tokens` : ''}`;
-      case 'game/rematched': return 'started a rematch';
+      case 'tabletop/created': return 'ने मेज़ खोली';
+      case 'tabletop/intent': return 'ने अपना चयन बदला';
+      case 'game/created': return 'ने बाज़ार खोला';
+      case 'bot/added': return 'कंप्यूटर प्रतिद्वंद्वी के रूप में जुड़े';
+      case 'player/joined': return 'मेज़ पर आए';
+      case 'player/ready': return activity.ready ? 'तैयार हैं' : 'अब तैयार नहीं';
+      case 'round/started': return `ने दौर ${activity.roundNumber ?? ''} खोला`;
+      case 'cards/draw-initiated': return 'ने कार्ड लेना शुरू किया';
+      case 'cards/draw-abandoned': return 'ने कार्ड लेना रद्द किया';
+      case 'cards/taken-one': return `ने ${kinds[0] ?? 'माल'} लिया`;
+      case 'cards/taken-camels': return `सभी ${count} बरनियाँ लीं`;
+      case 'cards/exchanged': return `ने ${count} कार्ड बदले`;
+      case 'cards/sold': return `ने ${count} ${kinds[0] ?? 'माल'} बेचे${activity.tokenCount ? ` · ${activity.tokenCount} टोकन` : ''}`;
+      case 'game/rematched': return 'ने दोबारा खेल शुरू किया';
     }
   }
 
@@ -658,7 +658,7 @@
         <span class="seat-kicker">Player {seat}</span>
         <h2>{player.displayName}</h2>
       </div>
-      <strong class="turn-state">{isActive ? 'आपकी चाल' : 'Waiting'}</strong>
+      <strong class="turn-state">{isActive ? 'आपकी चाल' : 'प्रतीक्षा'}</strong>
       <span>{lobby.seals[player.uid] ?? 0} / 2 seals</span>
     </header>
     <div class="seat-body">
@@ -683,7 +683,7 @@
         class="tabletop-herd"
         data-table-herd={player.uid}
         role="img"
-        aria-label={`${player.displayName}'s camel herd`}
+        aria-label={`${player.displayName} की बरनियाँ`}
       >
         <span class="herd-pile" aria-hidden="true">
           {#each (lobby.round?.herds[player.uid] ?? []).slice(-5) as camel, index}
@@ -746,14 +746,14 @@
     <header>
       <span>मेज़ <strong>{gameId || '•••••'}</strong></span>
       {#if lobby.round}
-        <span>Round {lobby.round.number}</span>
+        <span>दौर {lobby.round.number}</span>
         <button
           type="button"
           class="orientation-toggle"
           aria-pressed={marketFacingEnabled}
           aria-label="बाज़ार के कार्ड सक्रिय खिलाड़ी की ओर करें"
           onclick={toggleMarketFacing}
-        >Facing {marketFacingEnabled ? 'on' : 'off'}</button>
+        >दिशा {marketFacingEnabled ? 'चालू' : 'बंद'}</button>
       {:else}
         <span>दोनों व्यापारियों की प्रतीक्षा</span>
       {/if}
@@ -780,7 +780,7 @@
         {:else if turnTransitioning}
           <span>चाल सौंपी जा रही है…</span>
         {:else if pendingDraw}
-          <span>{pendingDraw.kind === 'camels' ? `Take all ${pendingDraw.cardIds.length} camels?` : 'Take this card?'}</span>
+          <span>{pendingDraw.kind === 'camels' ? `सभी ${pendingDraw.cardIds.length} बरनियाँ लें?` : 'यह कार्ड लें?'}</span>
           <button type="button" disabled={busy} data-confirm-draw onclick={confirmPendingDraw}>पुष्टि करें</button>
           <button type="button" disabled={busy} data-abandon-draw onclick={abandonPendingDraw}>वापस</button>
         {:else if Object.keys(promptLoads).length >= 2}
@@ -790,7 +790,7 @@
             disabled={!isLegalExchange(lobby.round, activeUid, Object.keys(promptLoads), Object.values(promptLoads))}
             data-confirm-exchange
             onclick={() => confirmExchange(activeUid)}
-          >Trade {Object.keys(promptLoads).length} for {Object.values(promptLoads).length}</button>
+          >बदलें: {Object.keys(promptLoads).length} के बदले {Object.values(promptLoads).length}</button>
         {:else if promptReturns.length > 0}
           <span>{promptReturns.length} selected on the private phone · tap a return area or token stack.</span>
         {:else}
@@ -841,7 +841,7 @@
               class:camel={card.kind === 'camel'}
               class:arriving={arrivingCardIds.includes(card.id)}
               disabled={busy || Boolean(pendingDraw) || (card.kind !== 'camel' && (round.hands[activeUid]?.length ?? 0) >= 7)}
-              aria-label={card.kind === 'camel' ? `Take all ${round.market.filter(({ kind }) => kind === 'camel').length} camels` : `Take ${label(card.kind)} ${card.id}`}
+              aria-label={card.kind === 'camel' ? `सभी ${round.market.filter(({ kind }) => kind === 'camel').length} बरनियाँ लें` : `${label(card.kind)} ${card.id} लें`}
               data-market-card-id={card.id}
               data-card-arriving={arrivingCardIds.includes(card.id) || undefined}
               onclick={() => chooseMarket(card)}

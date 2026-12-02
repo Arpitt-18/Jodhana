@@ -956,53 +956,53 @@
     let description: string;
     switch (activity.type) {
       case 'game/created':
-        description = 'opened the bazaar';
+        description = 'ने बाज़ार खोला';
         break;
       case 'bot/added':
-        description = 'joined as a client-controlled computer';
+        description = 'कंप्यूटर प्रतिद्वंद्वी के रूप में जुड़े';
         break;
       case 'tabletop/created':
-        description = 'opened a tabletop';
+        description = 'ने मेज़ खोली';
         break;
       case 'tabletop/intent':
-        description = 'adjusted a private selection';
+        description = 'ने अपना चयन बदला';
         break;
       case 'player/joined':
-        description = 'joined the bazaar';
+        description = 'ने बाज़ार में प्रवेश किया';
         break;
       case 'player/ready':
-        description = activity.ready ? 'is ready' : 'is no longer ready';
+        description = activity.ready ? 'तैयार हैं' : 'अब तैयार नहीं';
         break;
       case 'round/started':
-        description = `opened round ${activity.roundNumber ?? ''}`;
-        if (activity.starterUid) description += ` · ${playerName(activity.starterUid)} starts`;
+        description = `ने दौर ${activity.roundNumber ?? ''} खोला`;
+        if (activity.starterUid) description += ` · ${playerName(activity.starterUid)} ने शुरुआत की`;
         break;
       case 'cards/draw-initiated':
-        description = 'started a draw';
+        description = 'ने कार्ड लेना शुरू किया';
         break;
       case 'cards/draw-abandoned':
-        description = 'cancelled a draw';
+        description = 'ने कार्ड लेना रद्द किया';
         break;
       case 'cards/taken-one':
-        description = `took ${kinds[0] ?? 'a good'}`;
+        description = `ने ${kinds[0] ?? 'माल'} लिया`;
         break;
       case 'cards/taken-camels':
-        description = `took all ${count} ${count === 1 ? 'camel' : 'camels'}`;
+        description = `सभी ${count} बरनियाँ लीं`;
         break;
       case 'cards/exchanged':
         description = `${activity.returnedCardKinds?.map(cardLabel).join(' + ') || `${count} कार्ड`} के बदले ${kinds.join(' + ') || `${count} माल`} बदला`;
         break;
       case 'cards/sold':
-        description = `sold ${count} ${kinds[0] ?? 'goods'}${activity.tokenCount ? ` · earned ${activity.tokenCount} ${activity.tokenCount === 1 ? 'token' : 'tokens'}` : ''}`;
+        description = `ने ${count} ${kinds[0] ?? 'माल'} बेचे${activity.tokenCount ? ` · ${activity.tokenCount} टोकन मिले` : ''}`;
         break;
       case 'game/rematched':
-        description = 'started a rematch';
+        description = 'ने दोबारा खेल शुरू किया';
         break;
     }
     if (activity.roundWinnerUid) {
-      description += ` · ${playerName(activity.roundWinnerUid)} won round ${activity.roundNumber ?? ''}`;
+      description += ` · ${playerName(activity.roundWinnerUid)} ने दौर ${activity.roundNumber ?? ''} जीता`;
     }
-    if (activity.gameWinnerUid) description += ' and the match';
+    if (activity.gameWinnerUid) description += ' और मुक़ाबला भी';
     return description;
   }
 
@@ -1488,7 +1488,7 @@
       <section class="table" aria-label="जोधाणा बाज़ार">
         <header aria-live="polite" aria-atomic="true">
           <div>
-            <span>Round {lobby.round.number}</span>
+            <span>दौर {lobby.round.number}</span>
             <strong>{lobby.players.find((player) => player.uid === lobby.round?.activeUid)?.displayName}'s turn</strong>
             {#if botThinking && lobby.round.activeUid === lobby.bot?.uid}
               <small class="bot-thinking" role="status">बाज़ार देखा जा रहा है…</small>
@@ -1563,7 +1563,7 @@
                     type="button"
                     disabled={busy || Boolean(pendingDraw) || status === 'offline' || (card.kind !== 'camel' && (round.hands[uid]?.length ?? 0) >= 7)}
                     aria-label={card.kind === 'camel'
-                      ? `Take all ${round.market.filter(({ kind }) => kind === 'camel').length} camels`
+                      ? `सभी ${round.market.filter(({ kind }) => kind === 'camel').length} बरनियाँ लें`
                       : `${cardLabel(card.kind)} ${card.id} लें`}
                     data-card-id={card.id}
                     data-card-arriving={arrivingCardIds.includes(card.id) || undefined}
@@ -1689,7 +1689,7 @@
         <section class="action-dock" aria-live="polite">
           {#if pendingDraw && pendingDraw.activeUid === uid}
             <div class="draw-confirmation" role="group" aria-label="चाल की पुष्टि" data-pending-draw={pendingDraw.kind}>
-              <span>{pendingDraw.kind === 'camels' ? `Draw Camels · ${pendingDraw.cardIds.length} cards staged face down` : 'Draw Single · 1 card staged face down'}</span>
+              <span>{pendingDraw.kind === 'camels' ? `बरनियाँ लें · ${pendingDraw.cardIds.length} कार्ड नीचे रखे` : 'एक कार्ड · 1 कार्ड नीचे रखा'}</span>
               <button type="button" disabled={busy || status === 'offline'} data-confirm-draw onclick={confirmPendingDraw}>पुष्टि करें</button>
               <button class="secondary" type="button" disabled={busy || status === 'offline'} data-abandon-draw onclick={abandonPendingDraw}>वापस</button>
             </div>
@@ -1759,7 +1759,7 @@
                   ? `${cardLabel(card.kind)} ${card.id} loaded for exchange`
                   : activeExchangeTarget
                     ? `Use ${cardLabel(card.kind)} ${card.id} for exchange`
-                    : `${selectedHand.includes(card.id) ? 'Deselect' : 'Select'} ${cardLabel(card.kind)} ${card.id}`}
+                    : `${selectedHand.includes(card.id) ? 'हटाएँ' : 'चुनें'} ${cardLabel(card.kind)} ${card.id}`}
                 aria-pressed={selectedHand.includes(card.id) || exchangeReturnIds().includes(card.id)}
                 data-card-id={card.id}
                 data-card-arriving={arrivingCardIds.includes(card.id) || undefined}
@@ -1968,7 +1968,7 @@
               disabled={logPage === 0}
               onclick={() => logPage = Math.max(0, logPage - 1)}
             >नए</button>
-            <span>Page {Math.min(logPage + 1, logPageCount())} / {logPageCount()}</span>
+            <span>पन्ना {Math.min(logPage + 1, logPageCount())} / {logPageCount()}</span>
             <button
               type="button"
               class="secondary"

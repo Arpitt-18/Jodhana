@@ -24,7 +24,7 @@
   /* ---------- माल के रंग / good accents ---------- */
   /* कुंजी (diamond, gold …) मत बदलें — ये कोड के id हैं।
      Only the colour changes; the id on the left is used by the code. */
-  --good-diamond: #8e2f5f;  /* चित्तर */
+  --good-diamond: #8e2f5f;  /* छित्तर */
   --good-gold:    #b8860b;  /* सोना */
   --good-silver:  #6b7c88;  /* चाँदी */
   --good-cloth:   #a3245e;  /* बांधेज का कपड़ा */

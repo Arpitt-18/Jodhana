@@ -203,7 +203,7 @@
             class:loaded={loadedReturnIds().includes(card.id)}
             disabled={!isActive() || busy || loadedReturnIds().includes(card.id)}
             aria-pressed={selectedReturnIds().includes(card.id) || loadedReturnIds().includes(card.id)}
-            aria-label={`${selectedReturnIds().includes(card.id) ? 'Deselect' : 'Select'} ${cardLabel(card)} ${card.id}`}
+            aria-label={`${selectedReturnIds().includes(card.id) ? 'हटाएँ' : 'चुनें'} ${cardLabel(card)} ${card.id}`}
             data-private-card-id={card.id}
             onclick={() => toggle(card)}
           >
@@ -217,7 +217,7 @@
     <section class="private-herd" aria-labelledby="private-herd-heading">
       <div>
         <h2 id="private-herd-heading">आपकी बरनियाँ</h2>
-        <strong>{game.round.herds[uid]?.length ?? 0} camels</strong>
+        <strong>{game.round.herds[uid]?.length ?? 0} बरनियाँ</strong>
       </div>
       <div class="camel-row">
         {#each game.round.herds[uid] ?? [] as camel, index}
@@ -226,7 +226,7 @@
             class:selected={selectedReturnIds().includes(camel.id)}
             class:loaded={loadedReturnIds().includes(camel.id)}
             disabled={!isActive() || busy || loadedReturnIds().includes(camel.id)}
-            aria-label={`${selectedReturnIds().includes(camel.id) ? 'Deselect' : 'Select'} camel ${index + 1}`}
+            aria-label={`${selectedReturnIds().includes(camel.id) ? 'हटाएँ' : 'चुनें'} camel ${index + 1}`}
             aria-pressed={selectedReturnIds().includes(camel.id) || loadedReturnIds().includes(camel.id)}
             data-private-card-id={camel.id}
             onclick={() => toggle(camel)}
@@ -248,7 +248,7 @@
 
   <footer>
     <span data-status={status}>{statusText}</span>
-    <span>Build {buildHash}</span>
+    <span>संस्करण {buildHash}</span>
   </footer>
 </main>
 

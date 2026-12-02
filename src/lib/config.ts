@@ -38,7 +38,7 @@ export const BOT_LABELS = {
 export const CARD_LABELS: Record<string, string> = {
   diamond: 'सोना',
   gold: 'चाँदी',
-  silver: 'चित्तर',
+  silver: 'छित्तर',
   cloth: 'बंधेज का कपड़ा',
   spice: 'मथानिया मिर्ची',
   leather: 'नमकीन',
