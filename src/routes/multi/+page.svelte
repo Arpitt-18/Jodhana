@@ -638,9 +638,15 @@
   }
   .mode-tag { font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 99rem;
               border: 1px solid var(--line); opacity: 0.8; }
-  .rules-mini { background: #133c6c; color: #fff; border-radius: var(--radius); padding: 0.7rem 0.9rem; margin: 0.7rem 0; }
-  .rules-mini h2 { margin: 0 0 0.45rem; font-family: var(--font-display); font-size: 1.2rem; color: #ffdd84; }
-  .rules-mini ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; font-size: 0.98rem; line-height: 1.55; }
+  .rules-mini { width: min(38rem, 100%); margin: 1rem auto; padding: 0.9rem 1rem;
+                background: #133c6c; color: #fff; border-radius: var(--radius);
+                box-shadow: var(--shadow); text-align: center; }
+  .rules-mini h2 { margin: 0 0 0.65rem; font-family: var(--font-display); font-size: 1.25rem; color: #ffdd84; }
+  .rules-mini ul { margin: 0; padding: 0; list-style: none; display: grid;
+                   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.55rem; }
+  .rules-mini li { display: flex; align-items: center; gap: 0.45rem; text-align: start;
+                   font-size: 0.9rem; line-height: 1.35; }
+  .rules-mini img { width: 1.9rem; height: 1.9rem; border-radius: 6px; object-fit: cover; flex: 0 0 auto; }
   .end-mode { display: grid; gap: 0.2rem; font-size: 0.82rem; margin: 0.4rem 0; }
   .card.picked { outline: 3px solid var(--bandhani); background: #fff2f7; }
   .buybar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
