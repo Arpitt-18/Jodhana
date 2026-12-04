@@ -122,8 +122,7 @@ Devanagari comes from `@fontsource/mukta` (body) and
   accept or decline.
 - **Round:** everyone acts once, then the bazaar refills to 10 cards. Sales can
   push it above 10; the cap only governs refills.
-- **End:** after a fixed number of rounds, or when the deck runs dry (with a
-  40-round safety cap).
+- **End:** after 12 rounds. Every game is the same length.
 - **Score:** coins, plus the market value of the goods still in your hand, plus
   5 for holding the most pots.
 
@@ -181,6 +180,5 @@ balance statistics - runtime, win margin, stagnation, and how much of each good
 changed hands.
 
 ```bash
-node scripts/simulate.mjs 500          # 500 games, fixed 12 rounds
-node scripts/simulate.mjs 200 deck     # 200 games, deck-exhaustion mode
+node scripts/simulate.mjs 500          # 500 games of 12 rounds
 ```

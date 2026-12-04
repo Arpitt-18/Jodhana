@@ -38,8 +38,8 @@ export interface TradeOffer {
   wantPots: number;
 }
 
-/** How the game ends: when the deck runs dry, or after a fixed number of rounds. */
-export type EndMode = 'deck' | 'rounds';
+/** The game always ends after a fixed number of rounds. */
+export type EndMode = 'rounds';
 
 export interface MultiState {
   gameId: string;
@@ -213,21 +213,13 @@ function refillBazaar(state: MultiState): void {
   while (state.bazaar.length < state.refillTo && state.deck.length > 0) {
     state.bazaar.push(state.deck.shift()!);
   }
-  if (
-    state.endMode === 'deck' &&
-    state.bazaar.length < state.refillTo &&
-    state.deck.length === 0
-  ) {
-    finish(state);
-  }
+
 }
 
 function advanceTurn(state: MultiState): void {
   state.turnIndex += 1;
   if (state.turnIndex >= state.turnOrder.length) {
-    const hitRoundLimit =
-      state.endMode === 'rounds' ? state.round >= state.maxRounds : state.round >= 40;
-    if (hitRoundLimit) {
+    if (state.round >= state.maxRounds) {
       finish(state);
       return;
     }
@@ -379,7 +371,7 @@ export function declineTrade(state: MultiState, uid: string): MultiState {
 export function createGame(
   gameId: string,
   seats: { uid: string; name: string }[],
-  options: { endMode?: EndMode; rounds?: number } = {}
+  options: { rounds?: number } = {}
 ): MultiState {
   const setup = SETUP[seats.length] ?? SETUP[3];
   const deck = buildDeck(gameId);
@@ -419,7 +411,7 @@ export function createGame(
     gameId,
     started: true,
     finished: false,
-    endMode: options.endMode ?? 'deck',
+    endMode: 'rounds',
     maxRounds: options.rounds ?? 12,
     capacity: setup.cap,
     refillTo: setup.refillTo,
@@ -490,9 +482,8 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
         break;
       case 'multi/started':
         if (!state && seats.length >= 2 && seats.length <= 4) {
-          const endMode = event.payload.endMode === 'rounds' ? 'rounds' : 'deck';
           const rounds = Number(event.payload.rounds ?? 12);
-          state = createGame(gameId, seats, { endMode, rounds });
+          state = createGame(gameId, seats, { rounds });
         }
         break;
       case 'multi/bought': {

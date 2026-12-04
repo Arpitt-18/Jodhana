@@ -41,8 +41,6 @@
   let error = $state('');
   let repository: GameRepository | null = null;
 
-  // host options
-  let endMode = $state<'deck' | 'rounds'>('deck');
   const ROUNDS = 12;
 
   // artwork
@@ -218,7 +216,7 @@
   async function startGame() {
     if (busy) return;
     busy = true;
-    await repository!.append('multi/started', { endMode, rounds: ROUNDS });
+    await repository!.append('multi/started', { rounds: ROUNDS });
     busy = false;
   }
 
@@ -337,13 +335,6 @@
         {#each lobby.seats as seat}<li>{seat.name}</li>{/each}
       </ul>
       {#if lobby.hostUid === uid}
-        <label class="end-mode">
-          खेल कब खत्म हो?
-          <select bind:value={endMode}>
-            <option value="deck">डेक खत्म होने पर</option>
-            <option value="rounds">{ROUNDS} दौर के बाद</option>
-          </select>
-        </label>
         <button disabled={busy || seatsNeeded} onclick={startGame}>
           {seatsNeeded ? `अभी ${lobby.seats.length}/3 खिलाड़ी` : 'खेल शुरू करें'}
         </button>
@@ -356,7 +347,7 @@
       <section class="panel finish">
         <h2>खेल समाप्त</h2>
         <p class="wait">
-          {state.endMode === 'rounds' ? `${state.maxRounds} दौर पूरे हुए` : 'डेक खत्म हो गया'}
+          {state.maxRounds} दौर पूरे हुए
         </p>
         {#each [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid)) as player (player.uid)}
           <div class="hand-row" class:winner={state.winnerUid === player.uid}>
@@ -395,7 +386,7 @@
         </span>
         <span class="stat"><img src={gheeImg} alt="बरनियाँ" />{me.pots}</span>
       {/if}
-      <span class="mode-tag">{state.endMode === 'rounds' ? `${state.maxRounds} दौर` : 'डेक खत्म'}</span>
+      <span class="mode-tag">{state.maxRounds} दौर</span>
     </section>
 
     {#if myOffer}
