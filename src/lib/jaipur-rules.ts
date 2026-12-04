@@ -8,7 +8,7 @@ import {
 } from './game-events';
 
 export type Good = 'diamond' | 'gold' | 'silver' | 'cloth' | 'spice' | 'leather';
-export type CardKind = Good | 'camel';
+export type CardKind = Good | 'ghee';
 export type RoundTieBreak = 'score' | 'bonus-tokens' | 'goods-tokens' | 'non-starter';
 
 export interface Card {
@@ -18,7 +18,7 @@ export interface Card {
 
 export interface Token {
   id: string;
-  kind: Good | 'bonus-3' | 'bonus-4' | 'bonus-5' | 'camel';
+  kind: Good | 'bonus-3' | 'bonus-4' | 'bonus-5' | 'ghee';
   value: number;
 }
 
@@ -30,7 +30,7 @@ export interface RoundState {
   activeUid: string;
   status: 'active' | 'complete';
   endReason: 'three-empty-supplies' | 'deck-exhausted' | null;
-  camelBonusUid: string | null;
+  gheeBonusUid: string | null;
   scores: Record<string, ScoreBreakdown> | null;
   winnerUid: string | null;
   loserUid: string | null;
@@ -49,14 +49,14 @@ export interface RoundState {
 export interface ScoreBreakdown {
   goods: number;
   bonus: number;
-  camel: number;
+  ghee: number;
   total: number;
   goodsTokenCount: number;
   bonusTokenCount: number;
 }
 
 export interface RoundResolution {
-  camelBonusUid: string | null;
+  gheeBonusUid: string | null;
   scores: Record<string, ScoreBreakdown>;
   winnerUid: string;
   loserUid: string;
@@ -74,7 +74,7 @@ export interface GameState extends LobbyState {
 }
 
 export interface PendingDraw {
-  kind: 'one' | 'camels';
+  kind: 'one' | 'ghees';
   cardIds: string[];
   activeUid: string;
   roundNumber: number;
@@ -93,7 +93,7 @@ const CARD_COUNTS: Record<CardKind, number> = {
   cloth: 8,
   spice: 8,
   leather: 10,
-  camel: 11
+  ghee: 11
 };
 
 const GOODS_VALUES: Record<Good, number[]> = {
@@ -156,20 +156,20 @@ export function setupRound(playerUids: string[], seed: string, activeUid: string
   }
 
   const fullDeck = createDeck();
-  const fixedCamels = fullDeck.filter(({ kind }) => kind === 'camel').slice(0, 3);
+  const fixedGhees = fullDeck.filter(({ kind }) => kind === 'ghee').slice(0, 3);
   const deck = shuffle(
-    fullDeck.filter(({ id }) => !fixedCamels.some((camel) => camel.id === id)),
+    fullDeck.filter(({ id }) => !fixedGhees.some((ghee) => ghee.id === id)),
     `${seed}:cards`
   );
   const hands: Record<string, Card[]> = Object.fromEntries(playerUids.map((uid) => [uid, []]));
   for (let deal = 0; deal < 5; deal += 1) {
     for (const uid of playerUids) hands[uid].push(deck.shift()!);
   }
-  const market = [...fixedCamels, deck.shift()!, deck.shift()!];
+  const market = [...fixedGhees, deck.shift()!, deck.shift()!];
   const herds: Record<string, Card[]> = {};
   for (const uid of playerUids) {
-    herds[uid] = hands[uid].filter(({ kind }) => kind === 'camel');
-    hands[uid] = hands[uid].filter(({ kind }) => kind !== 'camel');
+    herds[uid] = hands[uid].filter(({ kind }) => kind === 'ghee');
+    hands[uid] = hands[uid].filter(({ kind }) => kind !== 'ghee');
   }
 
   const goodsTokens = Object.fromEntries(
@@ -202,7 +202,7 @@ export function setupRound(playerUids: string[], seed: string, activeUid: string
     activeUid,
     status: 'active',
     endReason: null,
-    camelBonusUid: null,
+    gheeBonusUid: null,
     scores: null,
     winnerUid: null,
     loserUid: null,
@@ -234,7 +234,7 @@ export function resolveRound(round: RoundState, playerUids: string[]): RoundReso
   const [firstUid, secondUid] = playerUids;
   const firstHerd = round.herds[firstUid]?.length ?? 0;
   const secondHerd = round.herds[secondUid]?.length ?? 0;
-  const camelBonusUid =
+  const gheeBonusUid =
     firstHerd === secondHerd ? null : firstHerd > secondHerd ? firstUid : secondUid;
   const scores = Object.fromEntries(
     playerUids.map((uid) => {
@@ -242,14 +242,14 @@ export function resolveRound(round: RoundState, playerUids: string[]): RoundReso
       const bonusTokens = round.ownedBonusTokens[uid] ?? [];
       const goods = goodsTokens.reduce((total, token) => total + token.value, 0);
       const bonus = bonusTokens.reduce((total, token) => total + token.value, 0);
-      const camel = camelBonusUid === uid ? 5 : 0;
+      const ghee = gheeBonusUid === uid ? 5 : 0;
       return [
         uid,
         {
           goods,
           bonus,
-          camel,
-          total: goods + bonus + camel,
+          ghee,
+          total: goods + bonus + ghee,
           goodsTokenCount: goodsTokens.length,
           bonusTokenCount: bonusTokens.length
         }
@@ -275,7 +275,7 @@ export function resolveRound(round: RoundState, playerUids: string[]): RoundReso
     tieBreak = 'non-starter';
   }
   return {
-    camelBonusUid,
+    gheeBonusUid,
     scores,
     winnerUid,
     loserUid: playerUids.find((uid) => uid !== winnerUid)!,
@@ -320,7 +320,7 @@ export function reduceGame(events: GameEvent[]): GameState {
     const resolution = resolveRound(round, playerUids);
     round.status = 'complete';
     round.endReason = endReason;
-    round.camelBonusUid = resolution.camelBonusUid;
+    round.gheeBonusUid = resolution.gheeBonusUid;
     round.scores = resolution.scores;
     round.winnerUid = resolution.winnerUid;
     round.loserUid = resolution.loserUid;
@@ -408,7 +408,7 @@ export function reduceGame(events: GameEvent[]): GameState {
         ...(round.herds[actorUid] ?? []).map(({ id }) => id)
       ]);
       const marketGoodIds = new Set(
-        round.market.filter(({ kind }) => kind !== 'camel').map(({ id }) => id)
+        round.market.filter(({ kind }) => kind !== 'ghee').map(({ id }) => id)
       );
       const loadEntries = exchangeLoads && typeof exchangeLoads === 'object' && !Array.isArray(exchangeLoads)
         ? Object.entries(exchangeLoads)
@@ -469,16 +469,16 @@ export function reduceGame(events: GameEvent[]): GameState {
         event.payload.turnNumber !== round.turnNumber ||
         !card ||
         !hand ||
-        (card.kind !== 'camel' && hand.length >= 7)
+        (card.kind !== 'ghee' && hand.length >= 7)
       ) {
         lobby.diagnostics.push(`${event.id}: invalid draw initiation`);
         continue;
       }
-      const cardIds = card.kind === 'camel'
-        ? round.market.filter(({ kind }) => kind === 'camel').map(({ id }) => id)
+      const cardIds = card.kind === 'ghee'
+        ? round.market.filter(({ kind }) => kind === 'ghee').map(({ id }) => id)
         : [card.id];
       pendingDraw = {
-        kind: card.kind === 'camel' ? 'camels' : 'one',
+        kind: card.kind === 'ghee' ? 'ghees' : 'one',
         cardIds,
         activeUid: actorUid,
         roundNumber: round.number,
@@ -506,7 +506,7 @@ export function reduceGame(events: GameEvent[]): GameState {
       pendingDraw &&
       event.type.startsWith('cards/') &&
       event.type !== 'cards/taken-one' &&
-      event.type !== 'cards/taken-camels'
+      event.type !== 'cards/taken-ghees'
     ) {
       lobby.diagnostics.push(`${event.id}: action while draw pending`);
       continue;
@@ -520,7 +520,7 @@ export function reduceGame(events: GameEvent[]): GameState {
         actorUid !== round.activeUid ||
         typeof cardId !== 'string' ||
         marketIndex < 0 ||
-        round.market[marketIndex].kind === 'camel' ||
+        round.market[marketIndex].kind === 'ghee' ||
         !hand ||
         hand.length >= 7 ||
         (pendingDraw !== null && (
@@ -552,32 +552,32 @@ export function reduceGame(events: GameEvent[]): GameState {
       continue;
     }
 
-    if (event.type === 'cards/taken-camels') {
+    if (event.type === 'cards/taken-ghees') {
       const actorUid = actionActorUid(event);
-      const camels = round.market.filter(({ kind }) => kind === 'camel');
+      const ghees = round.market.filter(({ kind }) => kind === 'ghee');
       if (
         actorUid !== round.activeUid ||
-        camels.length === 0 ||
+        ghees.length === 0 ||
         (pendingDraw !== null && (
-          pendingDraw.kind !== 'camels' ||
+          pendingDraw.kind !== 'ghees' ||
           pendingDraw.activeUid !== actorUid ||
           event.payload.roundNumber !== pendingDraw.roundNumber ||
           event.payload.turnNumber !== pendingDraw.turnNumber ||
-          pendingDraw.cardIds.length !== camels.length ||
-          !pendingDraw.cardIds.every((id, index) => id === camels[index].id)
+          pendingDraw.cardIds.length !== ghees.length ||
+          !pendingDraw.cardIds.every((id, index) => id === ghees[index].id)
         ))
       ) {
-        lobby.diagnostics.push(`${event.id}: invalid camel take`);
+        lobby.diagnostics.push(`${event.id}: invalid ghee take`);
         continue;
       }
       const deck = round.deck;
-      const marketAfterCamels = round.market.flatMap((card) => {
-        if (card.kind !== 'camel') return [card];
+      const marketAfterGhees = round.market.flatMap((card) => {
+        if (card.kind !== 'ghee') return [card];
         const replacement = deck.shift();
         return replacement ? [replacement] : [];
       });
-      round.market = marketAfterCamels;
-      round.herds[actorUid].push(...camels);
+      round.market = marketAfterGhees;
+      round.herds[actorUid].push(...ghees);
       const result = finishAction(actorUid);
       lobby.activity.push({
         id: event.id,
@@ -585,8 +585,8 @@ export function reduceGame(events: GameEvent[]): GameState {
         actorUid,
         roundNumber: round.number,
         turnNumber: round.turnNumber - 1,
-        cardIds: camels.map(({ id }) => id),
-        cardKinds: camels.map(({ kind }) => kind),
+        cardIds: ghees.map(({ id }) => id),
+        cardKinds: ghees.map(({ kind }) => kind),
         ...result
       });
       continue;
@@ -685,7 +685,7 @@ export function legalSingleGoods(round: RoundState, uid: string): Card[] {
   if (round.status !== 'active' || round.activeUid !== uid || round.hands[uid]?.length >= 7) {
     return [];
   }
-  return round.market.filter(({ kind }) => kind !== 'camel');
+  return round.market.filter(({ kind }) => kind !== 'ghee');
 }
 
 export function isLegalExchange(
@@ -712,12 +712,12 @@ export function isLegalExchange(
   if (
     taken.length !== takenIds.length ||
     returned.length !== returnedIds.length ||
-    taken.some(({ kind }) => kind === 'camel')
+    taken.some(({ kind }) => kind === 'ghee')
   ) {
     return false;
   }
   const takenGoods = new Set(taken.map(({ kind }) => kind));
-  if (returned.some(({ kind }) => kind !== 'camel' && takenGoods.has(kind))) return false;
+  if (returned.some(({ kind }) => kind !== 'ghee' && takenGoods.has(kind))) return false;
   const returnedFromHand = returned.filter((card) =>
     round.hands[uid].some(({ id }) => id === card.id)
   ).length;
@@ -725,7 +725,7 @@ export function isLegalExchange(
 }
 
 export function isGood(value: string): value is Good {
-  return value !== 'camel' && value in GOODS_VALUES;
+  return value !== 'ghee' && value in GOODS_VALUES;
 }
 
 export function isLegalSale(

@@ -19,7 +19,7 @@ describe('deterministic Jaipur setup', () => {
     const deck = createDeck();
     expect(deck).toHaveLength(55);
     expect(new Set(deck.map(({ id }) => id))).toHaveLength(55);
-    expect(deck.filter(({ kind }) => kind === 'camel')).toHaveLength(11);
+    expect(deck.filter(({ kind }) => kind === 'ghee')).toHaveLength(11);
   });
 
   it('repeats the same shuffle for the same seed', () => {
@@ -27,11 +27,11 @@ describe('deterministic Jaipur setup', () => {
     expect(shuffle(createDeck(), 'market-day')).not.toEqual(shuffle(createDeck(), 'other-day'));
   });
 
-  it('deals two hands, moves camels to herds, and conserves every card', () => {
+  it('deals two hands, moves ghees to herds, and conserves every card', () => {
     const round = setupRound(['a', 'b'], 'fixed-seed', 'a');
     expect(round.market).toHaveLength(5);
-    expect(round.market.filter(({ kind }) => kind === 'camel').length).toBeGreaterThanOrEqual(3);
-    expect(Object.values(round.hands).flat().every(({ kind }) => kind !== 'camel')).toBe(true);
+    expect(round.market.filter(({ kind }) => kind === 'ghee').length).toBeGreaterThanOrEqual(3);
+    expect(Object.values(round.hands).flat().every(({ kind }) => kind !== 'ghee')).toBe(true);
     expect(cardCount(round)).toBe(55);
     expect(Object.values(round.goodsTokens).flat()).toHaveLength(38);
     expect(Object.values(round.bonusTokens).flat()).toHaveLength(18);
@@ -94,21 +94,21 @@ describe('persisted draw previews', () => {
     expect(abandoned.activity).toEqual(before.activity);
   });
 
-  it('shares every staged camel and permits only the matching confirmation', () => {
+  it('shares every staged ghee and permits only the matching confirmation', () => {
     const setup = setupEvents();
     const before = reduceGame(setup);
-    const camel = before.round!.market.find(({ kind }) => kind === 'camel')!;
+    const ghee = before.round!.market.find(({ kind }) => kind === 'ghee')!;
     const initiated = event('a-4', 'cards/draw-initiated', 'a', {
-      cardId: camel.id,
+      cardId: ghee.id,
       roundNumber: 1,
       turnNumber: 1
     });
     const previewed = reduceGame([...setup, initiated]);
-    const camelIds = before.round!.market
-      .filter(({ kind }) => kind === 'camel')
+    const gheeIds = before.round!.market
+      .filter(({ kind }) => kind === 'ghee')
       .map(({ id }) => id);
 
-    expect(previewed.pendingDraw).toMatchObject({ kind: 'camels', cardIds: camelIds });
+    expect(previewed.pendingDraw).toMatchObject({ kind: 'ghees', cardIds: gheeIds });
 
     const mismatched = reduceGame([
       ...setup,
@@ -140,11 +140,11 @@ describe('persisted draw previews', () => {
     const confirmed = reduceGame([
       ...setup,
       initiated,
-      event('a-7', 'cards/taken-camels', 'a', { roundNumber: 1, turnNumber: 1 })
+      event('a-7', 'cards/taken-ghees', 'a', { roundNumber: 1, turnNumber: 1 })
     ]);
     expect(confirmed.pendingDraw).toBeNull();
     expect(confirmed.round?.activeUid).toBe('b');
-    expect(confirmed.round?.herds.a).toHaveLength(before.round!.herds.a.length + camelIds.length);
+    expect(confirmed.round?.herds.a).toHaveLength(before.round!.herds.a.length + gheeIds.length);
   });
 });
 
@@ -254,7 +254,7 @@ describe('taking one good', () => {
     ];
     const started = reduceGame(setup);
     const returns = started.round!.hands.a.slice(0, 2).map(({ id }) => id);
-    const markets = started.round!.market.filter(({ kind }) => kind !== 'camel').slice(0, 2);
+    const markets = started.round!.market.filter(({ kind }) => kind !== 'ghee').slice(0, 2);
     const selected = base('a-7', 'tabletop/intent', 'a', {
       selectedReturnIds: returns,
       exchangeLoads: {},
@@ -349,8 +349,8 @@ describe('client-controlled bot actions', () => {
   });
 });
 
-describe('taking camels', () => {
-  it('takes every market camel into the herd and refills every vacancy', () => {
+describe('taking ghees', () => {
+  it('takes every market ghee into the herd and refills every vacancy', () => {
     const base = (id: string, type: GameEvent['type'], actorUid: string, payload: Record<string, unknown>): GameEvent => ({
       id,
       type,
@@ -366,22 +366,22 @@ describe('taking camels', () => {
       base('b-1', 'player/joined', 'b', { displayName: 'B' }),
       base('a-2', 'player/ready', 'a', { ready: true }),
       base('b-2', 'player/ready', 'b', { ready: true }),
-      base('a-3', 'round/started', 'a', { seed: 'camel-day', starterUid: 'a' })
+      base('a-3', 'round/started', 'a', { seed: 'ghee-day', starterUid: 'a' })
     ];
     const before = reduceGame(setupEvents);
     const marketBefore = before.round!.market;
-    const camelSlots = marketBefore.flatMap((card, index) => card.kind === 'camel' ? [index] : []);
+    const gheeSlots = marketBefore.flatMap((card, index) => card.kind === 'ghee' ? [index] : []);
     const herdBefore = before.round!.herds.a.length;
     const deckBefore = before.round!.deck.length;
     const after = reduceGame([
       ...setupEvents,
-      base('a-4', 'cards/taken-camels', 'a', {})
+      base('a-4', 'cards/taken-ghees', 'a', {})
     ]);
-    expect(after.round!.herds.a).toHaveLength(herdBefore + camelSlots.length);
-    expect(after.round!.deck).toHaveLength(deckBefore - camelSlots.length);
+    expect(after.round!.herds.a).toHaveLength(herdBefore + gheeSlots.length);
+    expect(after.round!.deck).toHaveLength(deckBefore - gheeSlots.length);
     expect(after.round!.market).toHaveLength(5);
     for (const [index, card] of marketBefore.entries()) {
-      if (card.kind === 'camel') {
+      if (card.kind === 'ghee') {
         expect(after.round!.market[index].id).not.toBe(card.id);
       } else {
         expect(after.round!.market[index]).toEqual(card);
@@ -411,7 +411,7 @@ describe('exchanging goods', () => {
     ];
     const before = reduceGame(setupEvents);
     const marketBefore = before.round!.market;
-    const takenIds = marketBefore.filter(({ kind }) => kind !== 'camel').map(({ id }) => id);
+    const takenIds = marketBefore.filter(({ kind }) => kind !== 'ghee').map(({ id }) => id);
     const returnedIds = [...before.round!.herds.a, ...before.round!.hands.a]
       .filter((card) => !marketBefore.some(({ kind }) => kind === card.kind))
       .slice(0, takenIds.length)
@@ -433,7 +433,7 @@ describe('exchanging goods', () => {
 
   it('accepts an equal multi-card exchange and rejects every structural violation', () => {
     const round = setupRound(['a', 'b'], 'exchange-day', 'a');
-    const goods = round.market.filter(({ kind }) => kind !== 'camel');
+    const goods = round.market.filter(({ kind }) => kind !== 'ghee');
     const taken = goods.map(({ id }) => id);
     const returned = [...round.herds.a, ...round.hands.a]
       .filter((card) => !round.market.some(({ kind }) => kind === card.kind))
@@ -447,13 +447,13 @@ describe('exchanging goods', () => {
     expect(isLegalExchange(round, 'a', [taken[0], taken[0]], returned)).toBe(false);
     expect(isLegalExchange(round, 'a', taken, [returned[0], returned[0]])).toBe(false);
     expect(isLegalExchange(round, 'a', ['missing', taken[1]], returned)).toBe(false);
-    expect(isLegalExchange(round, 'a', [round.market.find(({ kind }) => kind === 'camel')!.id, taken[0]], returned)).toBe(false);
+    expect(isLegalExchange(round, 'a', [round.market.find(({ kind }) => kind === 'ghee')!.id, taken[0]], returned)).toBe(false);
     expect(isLegalExchange(round, 'b', taken, returned)).toBe(false);
   });
 
   it('rejects overlapping goods and a result above the seven-card limit', () => {
     const round = setupRound(['a', 'b'], 'exchange-day', 'a');
-    const goods = round.market.filter(({ kind }) => kind !== 'camel');
+    const goods = round.market.filter(({ kind }) => kind !== 'ghee');
     const taken = goods.map(({ id }) => id);
     round.hands.a = [
       { id: 'return-overlap', kind: goods[0].kind },
@@ -466,8 +466,8 @@ describe('exchanging goods', () => {
       kind: 'leather' as const
     }));
     round.herds.a = [
-      { id: 'return-camel-1', kind: 'camel' },
-      { id: 'return-camel-2', kind: 'camel' }
+      { id: 'return-ghee-1', kind: 'ghee' },
+      { id: 'return-ghee-2', kind: 'ghee' }
     ];
     expect(isLegalExchange(round, 'a', taken, round.herds.a.map(({ id }) => id))).toBe(false);
   });
@@ -528,18 +528,18 @@ describe('round termination and scoring', () => {
     expect(roundEndReason(deck)).toBe('deck-exhausted');
   });
 
-  it('awards five points only for a strict camel majority', () => {
-    const majority = setupRound(['a', 'b'], 'camel-score', 'a');
-    majority.herds.a = [{ id: 'camel-a-1', kind: 'camel' }];
+  it('awards five points only for a strict ghee majority', () => {
+    const majority = setupRound(['a', 'b'], 'ghee-score', 'a');
+    majority.herds.a = [{ id: 'ghee-a-1', kind: 'ghee' }];
     majority.herds.b = [];
     const won = resolveRound(majority, ['a', 'b']);
-    expect(won.camelBonusUid).toBe('a');
-    expect(won.scores.a.camel).toBe(5);
+    expect(won.gheeBonusUid).toBe('a');
+    expect(won.scores.a.ghee).toBe(5);
 
-    majority.herds.b = [{ id: 'camel-b-1', kind: 'camel' }];
+    majority.herds.b = [{ id: 'ghee-b-1', kind: 'ghee' }];
     const tied = resolveRound(majority, ['a', 'b']);
-    expect(tied.camelBonusUid).toBeNull();
-    expect(tied.scores.a.camel + tied.scores.b.camel).toBe(0);
+    expect(tied.gheeBonusUid).toBeNull();
+    expect(tied.scores.a.ghee + tied.scores.b.ghee).toBe(0);
   });
 
   it('uses bonus-token count and then goods-token count to break score ties', () => {

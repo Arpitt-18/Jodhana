@@ -12,7 +12,7 @@ export type GameEventType =
   | 'cards/draw-initiated'
   | 'cards/draw-abandoned'
   | 'cards/taken-one'
-  | 'cards/taken-camels'
+  | 'cards/taken-ghees'
   | 'cards/exchanged'
   | 'cards/sold'
   | 'game/rematched';

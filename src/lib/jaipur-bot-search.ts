@@ -44,14 +44,14 @@ export interface MaharajaSearchResult {
 
 const goods: Good[] = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'];
 const bonusSizes: BonusSize[] = ['3', '4', '5'];
-const cardCounts: Record<Good | 'camel', number> = {
+const cardCounts: Record<Good | 'ghee', number> = {
   diamond: 6,
   gold: 6,
   silver: 6,
   cloth: 8,
   spice: 8,
   leather: 10,
-  camel: 11
+  ghee: 11
 };
 const bonusValues: Record<BonusSize, number[]> = {
   '3': [1, 1, 2, 2, 2, 3, 3],
@@ -140,7 +140,7 @@ function sampleState(observation: BotObservation, seed: string): SimulationState
   observation.market.forEach(removeKnown);
   observation.hand.forEach(removeKnown);
   observation.herd.forEach(removeKnown);
-  remaining.camel = Math.max(0, remaining.camel - observation.opponentHerdCount);
+  remaining.ghee = Math.max(0, remaining.ghee - observation.opponentHerdCount);
   for (const kind of goods) {
     remaining[kind] = Math.max(0, remaining[kind] - observation.discardCounts[kind]);
   }
@@ -157,14 +157,14 @@ function sampleState(observation: BotObservation, seed: string): SimulationState
   const opponentHand = unknownGoods.splice(0, observation.opponentHandCount);
   const unknownDeck = shuffled([
     ...unknownGoods,
-    ...Array.from({ length: remaining.camel }, (_, index) => ({
-      id: `belief-camel-${index}`,
-      kind: 'camel' as const
+    ...Array.from({ length: remaining.ghee }, (_, index) => ({
+      id: `belief-ghee-${index}`,
+      kind: 'ghee' as const
     }))
   ], random).slice(0, observation.deckCount);
   const opponentHerd = Array.from({ length: observation.opponentHerdCount }, (_, index) => ({
-    id: `belief-opponent-camel-${index}`,
-    kind: 'camel' as const
+    id: `belief-opponent-ghee-${index}`,
+    kind: 'ghee' as const
   }));
   const sampledBonuses = sampleBonuses(observation, random);
 
@@ -241,15 +241,15 @@ function applyAction(state: SimulationState, action: JaipurAction): boolean {
 
   if (action.type === 'take-one') {
     const marketIndex = state.market.findIndex(({ id }) => id === action.cardId);
-    if (marketIndex < 0 || state.market[marketIndex].kind === 'camel' || hand.length >= 7) return false;
+    if (marketIndex < 0 || state.market[marketIndex].kind === 'ghee' || hand.length >= 7) return false;
     const [card] = state.market.splice(marketIndex, 1);
     hand.push(card);
     const replacement = state.deck.shift();
     if (replacement) state.market.splice(marketIndex, 0, replacement);
-  } else if (action.type === 'take-camels') {
-    if (!state.market.some(({ kind }) => kind === 'camel')) return false;
+  } else if (action.type === 'take-ghees') {
+    if (!state.market.some(({ kind }) => kind === 'ghee')) return false;
     state.market = state.market.flatMap((card) => {
-      if (card.kind !== 'camel') return [card];
+      if (card.kind !== 'ghee') return [card];
       herd.push(card);
       const replacement = state.deck.shift();
       return replacement ? [replacement] : [];
@@ -258,7 +258,7 @@ function applyAction(state: SimulationState, action: JaipurAction): boolean {
     const taken = action.takenIds.map((id) => state.market.find((card) => card.id === id));
     const available = [...hand, ...herd];
     const returned = action.returnedIds.map((id) => available.find((card) => card.id === id));
-    if (taken.some((card) => !card || card.kind === 'camel') || returned.some((card) => !card)) {
+    if (taken.some((card) => !card || card.kind === 'ghee') || returned.some((card) => !card)) {
       return false;
     }
     const takenCards = taken as Card[];
@@ -298,9 +298,9 @@ function tokenScore(tokens: Token[]): number {
 
 function finalScore(state: SimulationState, seat: Seat): number {
   const opponent = seat === 0 ? 1 : 0;
-  const camel = state.herds[seat].length > state.herds[opponent].length ? 5 : 0;
+  const ghee = state.herds[seat].length > state.herds[opponent].length ? 5 : 0;
   return tokenScore(state.ownedGoodsTokens[seat]) +
-    tokenScore(state.ownedBonusTokens[seat]) + camel;
+    tokenScore(state.ownedBonusTokens[seat]) + ghee;
 }
 
 function terminalWinner(state: SimulationState): Seat {
@@ -335,10 +335,10 @@ function utility(state: SimulationState): number {
       : -(state.seals[1] === 1 ? 1450 : 1000);
     return matchWeight + scoreDifference * 2;
   }
-  const camelDifference = state.herds[0].length - state.herds[1].length;
+  const gheeDifference = state.herds[0].length - state.herds[1].length;
   return scoreDifference * 3 +
     (handPotential(state, 0) - handPotential(state, 1)) * 1.4 +
-    Math.max(-5, Math.min(5, camelDifference)) * 0.7;
+    Math.max(-5, Math.min(5, gheeDifference)) * 0.7;
 }
 
 function rankedActions(state: SimulationState): Array<{ action: JaipurAction; score: number; key: string }> {
@@ -380,7 +380,7 @@ function rootCandidates(observation: BotObservation, limit: number): JaipurActio
     selected.push(candidate);
     selectedKeys.add(candidate.key);
   };
-  for (const type of ['sell', 'take-one', 'take-camels', 'exchange'] as const) {
+  for (const type of ['sell', 'take-one', 'take-ghees', 'exchange'] as const) {
     add(ranked.find(({ action }) => action.type === type));
   }
   for (const kind of goods) {

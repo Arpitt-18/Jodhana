@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { artFile } from '$lib/config';
   import { assets as assetBase } from '$app/paths';
   import type { Good, Token } from '$lib/jaipur-rules';
 
@@ -13,9 +14,9 @@
   } = $props();
 
   const isBonus = (kind: Token['kind']) => kind.startsWith('bonus-');
-  const artKind = (kind: Token['kind']): Good | 'camel' | 'card-back' => {
+  const artKind = (kind: Token['kind']): Good | 'ghee' | 'card-back' => {
     if (isBonus(kind)) return 'card-back';
-    if (kind === 'camel') return 'camel';
+    if (kind === 'ghee') return 'ghee';
     return kind as Good;
   };
   const rimLabel = (kind: Token['kind'], value: number) =>
@@ -31,7 +32,7 @@
 >
   <img
     class="token-chip-image"
-    src={`${assetBase}/components/${artKind(token.kind)}.webp`}
+    src={`${assetBase}/components/${artFile(artKind(token.kind))}.webp`}
     alt=""
     draggable="false"
   />

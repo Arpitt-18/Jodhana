@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goodLabel } from '$lib/config';
+  import { goodLabel , artFile } from '$lib/config';
   import '@fontsource/atkinson-hyperlegible/400.css';
   import '@fontsource/atkinson-hyperlegible/700.css';
   import '@fontsource/cormorant-garamond/700.css';
@@ -85,8 +85,8 @@
   const saleTokenViewSeats: Partial<Record<string, Seat>> = {};
   const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
-  const componentImage = (kind: Good | 'camel' | 'seal' | 'card-back') =>
-    `${base}/components/${kind}.webp`;
+  const componentImage = (kind: Good | 'ghee' | 'seal' | 'card-back') =>
+    `${base}/components/${artFile(kind)}.webp`;
 
   onMount(async () => {
     try {
@@ -214,13 +214,13 @@
     return lobby.players.find((player) => player.uid === uid)?.displayName ?? 'Tabletop';
   }
 
-  function label(kind: Good | 'camel'): string {
+  function label(kind: Good | 'ghee'): string {
     return goodLabel(kind);
   }
 
   function activityDescription(activity: GameActivity): string {
     const count = activity.cardIds?.length ?? 0;
-    const kinds = activity.cardKinds?.map((kind) => label(kind as Good | 'camel')) ?? [];
+    const kinds = activity.cardKinds?.map((kind) => label(kind as Good | 'ghee')) ?? [];
     switch (activity.type) {
       case 'tabletop/created': return 'ने मेज़ खोली';
       case 'tabletop/intent': return 'ने अपना चयन बदला';
@@ -232,7 +232,7 @@
       case 'cards/draw-initiated': return 'ने कार्ड लेना शुरू किया';
       case 'cards/draw-abandoned': return 'ने कार्ड लेना रद्द किया';
       case 'cards/taken-one': return `ने ${kinds[0] ?? 'माल'} लिया`;
-      case 'cards/taken-camels': return `सभी ${count} बरनियाँ लीं`;
+      case 'cards/taken-ghees': return `सभी ${count} बरनियाँ लीं`;
       case 'cards/exchanged': return `ने ${count} कार्ड बदले`;
       case 'cards/sold': return `ने ${count} ${kinds[0] ?? 'माल'} बेचे${activity.tokenCount ? ` · ${activity.tokenCount} टोकन` : ''}`;
       case 'game/rematched': return 'ने दोबारा खेल शुरू किया';
@@ -313,8 +313,8 @@
   async function confirmPendingDraw() {
     const draw = pendingDraw;
     if (!draw) return;
-    if (draw.kind === 'camels') {
-      await appendFor(draw.activeUid, 'cards/taken-camels', {});
+    if (draw.kind === 'ghees') {
+      await appendFor(draw.activeUid, 'cards/taken-ghees', {});
     } else {
       await appendFor(draw.activeUid, 'cards/taken-one', { cardId: draw.cardIds[0] });
     }
@@ -492,13 +492,13 @@
 
     for (const activity of activities) {
       const uid = activity.actorUid;
-      if (activity.type === 'cards/taken-one' || activity.type === 'cards/taken-camels') {
+      if (activity.type === 'cards/taken-one' || activity.type === 'cards/taken-ghees') {
         activity.cardIds?.forEach((cardId, index) => {
-          const kind = activity.cardKinds?.[index] as Good | 'camel' | undefined;
+          const kind = activity.cardKinds?.[index] as Good | 'ghee' | undefined;
           movements.push({
             cardId,
             source: box(`[data-market-card-id="${CSS.escape(cardId)}"]`),
-            destinationSelector: kind === 'camel'
+            destinationSelector: kind === 'ghee'
               ? `[data-table-herd="${CSS.escape(uid)}"]`
               : `[data-table-hand="${CSS.escape(uid)}"]`,
             image: componentImage(kind ?? 'card-back'),
@@ -525,7 +525,7 @@
             destinationSelector: `[data-market-card-id="${CSS.escape(cardId)}"]`,
             image: componentImage('card-back'),
             revealImage: componentImage(
-              (activity.returnedCardKinds?.[index] as Good | 'camel' | undefined) ?? 'card-back'
+              (activity.returnedCardKinds?.[index] as Good | 'ghee' | undefined) ?? 'card-back'
             ),
             concealDestination: true,
             delay: index * 70
@@ -686,13 +686,13 @@
         aria-label={`${player.displayName} की बरनियाँ`}
       >
         <span class="herd-pile" aria-hidden="true">
-          {#each (lobby.round?.herds[player.uid] ?? []).slice(-5) as camel, index}
+          {#each (lobby.round?.herds[player.uid] ?? []).slice(-5) as ghee, index}
             <img
-              class:arriving={arrivingCardIds.includes(camel.id)}
-              src={componentImage('camel')}
+              class:arriving={arrivingCardIds.includes(ghee.id)}
+              src={componentImage('ghee')}
               alt=""
-              data-table-herd-card={camel.id}
-              data-card-arriving={arrivingCardIds.includes(camel.id) || undefined}
+              data-table-herd-card={ghee.id}
+              data-card-arriving={arrivingCardIds.includes(ghee.id) || undefined}
               style={`--pile-index:${index}`}
             />
           {/each}
@@ -780,7 +780,7 @@
         {:else if turnTransitioning}
           <span>चाल सौंपी जा रही है…</span>
         {:else if pendingDraw}
-          <span>{pendingDraw.kind === 'camels' ? `सभी ${pendingDraw.cardIds.length} बरनियाँ लें?` : 'यह कार्ड लें?'}</span>
+          <span>{pendingDraw.kind === 'ghees' ? `सभी ${pendingDraw.cardIds.length} बरनियाँ लें?` : 'यह कार्ड लें?'}</span>
           <button type="button" disabled={busy} data-confirm-draw onclick={confirmPendingDraw}>पुष्टि करें</button>
           <button type="button" disabled={busy} data-abandon-draw onclick={abandonPendingDraw}>वापस</button>
         {:else if Object.keys(promptLoads).length >= 2}
@@ -831,17 +831,17 @@
               >
                 <PieceArt
                   kind="card-back"
-                  label={pendingDraw?.kind === 'camels' ? 'बरनी लें' : 'एक कार्ड लें'}
+                  label={pendingDraw?.kind === 'ghees' ? 'बरनी लें' : 'एक कार्ड लें'}
                 />
               </button>
             {:else}
             <button
               type="button"
               class="market-card"
-              class:camel={card.kind === 'camel'}
+              class:ghee={card.kind === 'ghee'}
               class:arriving={arrivingCardIds.includes(card.id)}
-              disabled={busy || Boolean(pendingDraw) || (card.kind !== 'camel' && (round.hands[activeUid]?.length ?? 0) >= 7)}
-              aria-label={card.kind === 'camel' ? `सभी ${round.market.filter(({ kind }) => kind === 'camel').length} बरनियाँ लें` : `${label(card.kind)} ${card.id} लें`}
+              disabled={busy || Boolean(pendingDraw) || (card.kind !== 'ghee' && (round.hands[activeUid]?.length ?? 0) >= 7)}
+              aria-label={card.kind === 'ghee' ? `सभी ${round.market.filter(({ kind }) => kind === 'ghee').length} बरनियाँ लें` : `${label(card.kind)} ${card.id} लें`}
               data-market-card-id={card.id}
               data-card-arriving={arrivingCardIds.includes(card.id) || undefined}
               onclick={() => chooseMarket(card)}
@@ -849,7 +849,7 @@
               <PieceArt kind={card.kind} label={label(card.kind)} detail={card.id} />
             </button>
             {/if}
-            {#if card.kind !== 'camel'}
+            {#if card.kind !== 'ghee'}
               <button
                 type="button"
                 class="table-exchange-target"
@@ -1185,7 +1185,7 @@
     from { opacity: 0.45; transform: rotateY(80deg); }
     to { opacity: 1; transform: rotateY(0); }
   }
-  .market-card.camel { border-color: #a6442d; }
+  .market-card.ghee { border-color: #a6442d; }
   .table-exchange-target { display: grid; width: var(--table-market-card-size); height: var(--table-target-height); min-height: var(--table-target-height); grid-row: 1; grid-template-columns: auto 1fr; place-items: center; gap: 0.2rem; padding: 0.2rem; border: 2px dashed #315f58; border-radius: 0.6rem; background: rgb(255 250 240 / 72%); color: #315f58; font-weight: 700; transform: rotate(var(--market-rotation)); transition: transform 420ms ease-in-out; }
   .shared-market[data-market-facing-seat='2'] .table-exchange-target { grid-row: 3; }
   .target-placeholder { visibility: hidden; }

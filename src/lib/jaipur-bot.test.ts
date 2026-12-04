@@ -58,8 +58,8 @@ function expectLegal(state: GameState, action: JaipurAction) {
     case 'take-one':
       expect(legalSingleGoods(round, 'bot-human').map(({ id }) => id)).toContain(action.cardId);
       break;
-    case 'take-camels':
-      expect(round.market.some(({ kind }) => kind === 'camel')).toBe(true);
+    case 'take-ghees':
+      expect(round.market.some(({ kind }) => kind === 'ghee')).toBe(true);
       break;
     case 'exchange':
       expect(isLegalExchange(round, 'bot-human', action.takenIds, action.returnedIds)).toBe(true);

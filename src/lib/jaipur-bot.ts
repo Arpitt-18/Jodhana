@@ -3,7 +3,7 @@ import type { Card, CardKind, GameState, Good, Token } from './jaipur-rules';
 
 export type JaipurAction =
   | { type: 'take-one'; cardId: string }
-  | { type: 'take-camels' }
+  | { type: 'take-ghees' }
   | { type: 'exchange'; takenIds: string[]; returnedIds: string[] }
   | { type: 'sell'; kind: Good; cardIds: string[] };
 
@@ -33,7 +33,7 @@ export interface BotObservation {
 }
 
 const goods: Good[] = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'];
-const cardKinds: CardKind[] = [...goods, 'camel'];
+const cardKinds: CardKind[] = [...goods, 'ghee'];
 const expensiveGoods = new Set<Good>(['diamond', 'gold', 'silver']);
 
 export function createBotObservation(
@@ -110,7 +110,7 @@ function canonicalReturns(
 ): Card[][] {
   const takenKinds = new Set(taken.map(({ kind }) => kind));
   const available = [...observation.hand, ...observation.herd]
-    .filter(({ kind }) => kind === 'camel' || !takenKinds.has(kind));
+    .filter(({ kind }) => kind === 'ghee' || !takenKinds.has(kind));
   const groups = cardKinds
     .map((kind) => available.filter((card) => card.kind === kind).sort((a, b) => a.id.localeCompare(b.id)))
     .filter((cards) => cards.length > 0);
@@ -145,11 +145,11 @@ export function listLegalActions(observation: BotObservation): JaipurAction[] {
 
   if (observation.hand.length < 7) {
     for (const card of observation.market) {
-      if (card.kind !== 'camel') actions.push({ type: 'take-one', cardId: card.id });
+      if (card.kind !== 'ghee') actions.push({ type: 'take-one', cardId: card.id });
     }
   }
-  if (observation.market.some(({ kind }) => kind === 'camel')) {
-    actions.push({ type: 'take-camels' });
+  if (observation.market.some(({ kind }) => kind === 'ghee')) {
+    actions.push({ type: 'take-ghees' });
   }
 
   for (const kind of goods) {
@@ -162,7 +162,7 @@ export function listLegalActions(observation: BotObservation): JaipurAction[] {
     }
   }
 
-  const marketGoods = observation.market.filter(({ kind }) => kind !== 'camel');
+  const marketGoods = observation.market.filter(({ kind }) => kind !== 'ghee');
   for (let size = 2; size <= marketGoods.length; size += 1) {
     for (const taken of subsetsOfSize(marketGoods, size)) {
       for (const returned of canonicalReturns(observation, taken, size)) {
@@ -187,7 +187,7 @@ function topGoodsValue(observation: BotObservation, kind: Good, offset = 0): num
 export function botActionKey(action: JaipurAction): string {
   switch (action.type) {
     case 'take-one': return `1:${action.cardId}`;
-    case 'take-camels': return '2:camels';
+    case 'take-ghees': return '2:ghees';
     case 'exchange': return `3:${action.takenIds.join(',')}:${action.returnedIds.join(',')}`;
     case 'sell': return `0:${action.kind}:${action.cardIds.length}`;
   }
@@ -212,15 +212,15 @@ export function scoreBotAction(observation: BotObservation, action: JaipurAction
       (emptiesSupply && emptySupplies >= 2 ? 8 : 0);
   }
 
-  if (action.type === 'take-camels') {
-    const count = observation.market.filter(({ kind }) => kind === 'camel').length;
+  if (action.type === 'take-ghees') {
+    const count = observation.market.filter(({ kind }) => kind === 'ghee').length;
     const majorityGain = observation.herd.length <= observation.opponentHerdCount ? 4 : 1;
     return count * 2.2 + majorityGain - Math.max(0, count - 3) * 0.6;
   }
 
   if (action.type === 'take-one') {
     const card = observation.market.find(({ id }) => id === action.cardId);
-    if (!card || card.kind === 'camel') return Number.NEGATIVE_INFINITY;
+    if (!card || card.kind === 'ghee') return Number.NEGATIVE_INFINITY;
     const kind = card.kind;
     const concentration = handCounts[kind] * 2.4;
     const premium = expensiveGoods.has(kind) ? 2.5 : 0;
@@ -239,11 +239,11 @@ export function scoreBotAction(observation: BotObservation, action: JaipurAction
     return total + topGoodsValue(observation, kind, handCounts[kind]) * 1.7 + handCounts[kind] * 1.4;
   }, 0);
   const returnedCost = returned.reduce((total, card) => {
-    if (card.kind === 'camel') return total + 0.8;
+    if (card.kind === 'ghee') return total + 0.8;
     return total + topGoodsValue(observation, card.kind, Math.max(0, handCounts[card.kind] - 1));
   }, 0);
-  const camelReturns = returned.filter(({ kind }) => kind === 'camel').length;
-  return takenValue - returnedCost + camelReturns * 0.7 + taken.length;
+  const gheeReturns = returned.filter(({ kind }) => kind === 'ghee').length;
+  return takenValue - returnedCost + gheeReturns * 0.7 + taken.length;
 }
 
 export function chooseBotAction(observation: BotObservation): JaipurAction | null {
@@ -269,8 +269,8 @@ export function botActionEvent(
   switch (action.type) {
     case 'take-one':
       return { type: 'cards/taken-one', payload: { ...common, cardId: action.cardId } };
-    case 'take-camels':
-      return { type: 'cards/taken-camels', payload: common };
+    case 'take-ghees':
+      return { type: 'cards/taken-ghees', payload: common };
     case 'exchange':
       return {
         type: 'cards/exchanged',

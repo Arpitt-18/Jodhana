@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goodLabel, GAME_TITLE } from '$lib/config';
+  import { goodLabel, GAME_TITLE , artFile } from '$lib/config';
   import '@fontsource/atkinson-hyperlegible/400.css';
   import '@fontsource/atkinson-hyperlegible/700.css';
   import '@fontsource/cormorant-garamond/700.css';
@@ -23,7 +23,7 @@
   let statusText = $state('मेज़ से जुड़ रहे हैं…');
   let busy = $state(false);
 
-  const componentImage = (kind: 'card-back' | 'camel') => `${base}/components/${kind}.webp`;
+  const componentImage = (kind: 'card-back' | 'ghee') => `${base}/components/${artFile(kind)}.webp`;
   const player = () => game.players.find((candidate) => candidate.uid === uid);
   const isActive = () =>
     game.round?.status === 'active' && game.round.activeUid === uid && !game.pendingDraw;
@@ -219,20 +219,20 @@
         <h2 id="private-herd-heading">आपकी बरनियाँ</h2>
         <strong>{game.round.herds[uid]?.length ?? 0} बरनियाँ</strong>
       </div>
-      <div class="camel-row">
-        {#each game.round.herds[uid] ?? [] as camel, index}
+      <div class="ghee-row">
+        {#each game.round.herds[uid] ?? [] as ghee, index}
           <button
             type="button"
-            class:selected={selectedReturnIds().includes(camel.id)}
-            class:loaded={loadedReturnIds().includes(camel.id)}
-            disabled={!isActive() || busy || loadedReturnIds().includes(camel.id)}
-            aria-label={`${selectedReturnIds().includes(camel.id) ? 'हटाएँ' : 'चुनें'} camel ${index + 1}`}
-            aria-pressed={selectedReturnIds().includes(camel.id) || loadedReturnIds().includes(camel.id)}
-            data-private-card-id={camel.id}
-            onclick={() => toggle(camel)}
+            class:selected={selectedReturnIds().includes(ghee.id)}
+            class:loaded={loadedReturnIds().includes(ghee.id)}
+            disabled={!isActive() || busy || loadedReturnIds().includes(ghee.id)}
+            aria-label={`${selectedReturnIds().includes(ghee.id) ? 'हटाएँ' : 'चुनें'} ghee ${index + 1}`}
+            aria-pressed={selectedReturnIds().includes(ghee.id) || loadedReturnIds().includes(ghee.id)}
+            data-private-card-id={ghee.id}
+            onclick={() => toggle(ghee)}
           >
-            <img src={componentImage('camel')} alt="" />
-            <span>{loadedReturnIds().includes(camel.id) ? 'मेज़ पर' : index + 1}</span>
+            <img src={componentImage('ghee')} alt="" />
+            <span>{loadedReturnIds().includes(ghee.id) ? 'मेज़ पर' : index + 1}</span>
           </button>
         {/each}
       </div>
@@ -289,14 +289,14 @@
   .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: 0.5rem; }
   .card-grid button { position: relative; min-width: 0; aspect-ratio: 1; padding: 0.18rem; overflow: hidden; border: 2px solid #315f58; border-radius: 0.65rem; background: var(--indigo); color: white; }
   .card-grid button :global(.piece-image) { width: 100%; height: 100%; object-fit: cover; }
-  .card-grid button.selected, .camel-row button.selected { border-color: #f0b44d; box-shadow: 0 0 0 3px #d38b21; transform: translateY(-0.2rem); }
-  .card-grid button.loaded, .camel-row button.loaded { border-color: #315f58; filter: saturate(0.55); }
+  .card-grid button.selected, .ghee-row button.selected { border-color: #f0b44d; box-shadow: 0 0 0 3px #d38b21; transform: translateY(-0.2rem); }
+  .card-grid button.loaded, .ghee-row button.loaded { border-color: #315f58; filter: saturate(0.55); }
   .card-grid button > span { position: absolute; inset: auto 0 0; padding: 0.25rem; background: rgb(24 58 55 / 88%); font-size: 0.7rem; font-weight: 700; }
   .private-herd > div:first-child { display: flex; align-items: baseline; justify-content: space-between; }
-  .camel-row { display: flex; min-height: 4.2rem; align-items: center; padding: 0.35rem 0; overflow-x: auto; }
-  .camel-row button { position: relative; width: 4rem; height: 4rem; flex: 0 0 auto; margin-right: -0.65rem; padding: 0.12rem; border: 2px solid #a6442d; border-radius: 0.55rem; background: #fff4d6; }
-  .camel-row img { width: 100%; height: 100%; border-radius: 0.4rem; object-fit: cover; }
-  .camel-row span { position: absolute; right: 0.15rem; bottom: 0.15rem; display: grid; min-width: 1.25rem; min-height: 1.25rem; place-items: center; border-radius: 99rem; background: var(--indigo); color: white; font-size: 0.68rem; }
+  .ghee-row { display: flex; min-height: 4.2rem; align-items: center; padding: 0.35rem 0; overflow-x: auto; }
+  .ghee-row button { position: relative; width: 4rem; height: 4rem; flex: 0 0 auto; margin-right: -0.65rem; padding: 0.12rem; border: 2px solid #a6442d; border-radius: 0.55rem; background: #fff4d6; }
+  .ghee-row img { width: 100%; height: 100%; border-radius: 0.4rem; object-fit: cover; }
+  .ghee-row span { position: absolute; right: 0.15rem; bottom: 0.15rem; display: grid; min-width: 1.25rem; min-height: 1.25rem; place-items: center; border-radius: 99rem; background: var(--indigo); color: white; font-size: 0.68rem; }
   footer { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.8rem; color: #315f58; font-size: 0.68rem; font-weight: 700; }
   footer [data-status='error'] { color: #a3212a; }
   @media (max-height: 600px) and (orientation: landscape) {

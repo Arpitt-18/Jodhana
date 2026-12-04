@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { artFile } from '$lib/config';
   import { assets as assetBase } from '$app/paths';
   import type { CardKind } from '$lib/jaipur-rules';
 
@@ -15,7 +16,7 @@
 
 <img
   class="piece-image"
-  src={`${assetBase}/components/${kind}.webp`}
+  src={`${assetBase}/components/${artFile(kind)}.webp`}
   alt=""
   draggable="false"
 />

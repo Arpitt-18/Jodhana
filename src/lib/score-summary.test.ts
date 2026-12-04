@@ -14,7 +14,7 @@ const score = (
 ): ScoreBreakdown => ({
   goods: total,
   bonus: 0,
-  camel: 0,
+  ghee: 0,
   total,
   bonusTokenCount,
   goodsTokenCount

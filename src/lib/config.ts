@@ -39,11 +39,17 @@ export const CARD_LABELS: Record<string, string> = {
   diamond: 'सोना',
   gold: 'चाँदी',
   silver: 'छित्तर',
-  cloth: 'बंधेज का कपड़ा',
-  spice: 'मथानिया मिर्ची',
+  cloth: 'बंधेज',
+  spice: 'मिर्ची',
   leather: 'नमकीन',
-  camel: 'घी की बरनी'
+  ghee: 'घी की बरनी'
 };
 
 /** माल का लेबल / label for a card id */
 export const goodLabel = (kind: string): string => CARD_LABELS[kind] ?? kind;
+
+/**
+ * तस्वीर की फ़ाइल / artwork filename.
+ * कार्ड का id अब 'ghee' है, पर तस्वीर अभी भी camel.webp ही है।
+ */
+export const artFile = (kind: string): string => (kind === 'ghee' ? 'camel' : kind);

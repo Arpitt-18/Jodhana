@@ -4,7 +4,7 @@
   import type { GameState, Good, Token } from '$lib/jaipur-rules';
   import { describeTieBreak } from '$lib/score-summary';
 
-  type SummaryAsset = Good | 'camel' | 'seal' | 'card-back';
+  type SummaryAsset = Good | 'ghee' | 'seal' | 'card-back';
 
   let {
     lobby,
@@ -28,9 +28,9 @@
   const tokenName = (token: Token) => token.kind.startsWith('bonus-')
     ? `${token.kind.replace('bonus-', '')}-card bonus token worth ${token.value}`
     : `${token.kind[0].toUpperCase()}${token.kind.slice(1)} token worth ${token.value}`;
-  const camelToken = (uid: string): Token | null => {
-    const value = lobby.round?.scores?.[uid]?.camel ?? 0;
-    return value > 0 ? { id: `camel-bonus-${uid}`, kind: 'camel', value } : null;
+  const gheeToken = (uid: string): Token | null => {
+    const value = lobby.round?.scores?.[uid]?.ghee ?? 0;
+    return value > 0 ? { id: `ghee-bonus-${uid}`, kind: 'ghee', value } : null;
   };
 </script>
 
@@ -40,7 +40,7 @@
     <img class="result-seal" src={componentImage('seal')} alt="" />
     {#if isMatchComplete()}
       <p class="eyebrow">मुक़ाबला पूरा</p>
-      <h2 id="round-result" class="match-winner">{playerName(lobby.winnerUid!)} से गज सिंह जी प्रसन्न हुए!</h2>
+      <h2 id="round-result" class="match-winner">{playerName(lobby.winnerUid!)} से राव जोधा प्रसन्न हुए!</h2>
       <p>दो {SEAL.plural} मुक़ाबले का फ़ैसला करती हैं।</p>
     {:else}
       <p class="eyebrow">Round {lobby.round.number} complete</p>
@@ -60,7 +60,7 @@
           <dl>
             <div><dt>माल</dt><dd>{score?.goods ?? 0}</dd></div>
             <div><dt>बोनस मूल्य</dt><dd>{score?.bonus ?? 0}</dd></div>
-            <div><dt>बरनी बोनस</dt><dd>{score?.camel ?? 0}</dd></div>
+            <div><dt>बरनी बोनस</dt><dd>{score?.ghee ?? 0}</dd></div>
             <div><dt>कुल</dt><dd>{score?.total ?? 0}</dd></div>
           </dl>
           <div class="token-ledger" data-token-ledger={player.uid}>
@@ -102,9 +102,9 @@
                 {/each}
               </span>
             </div>
-            {#if camelToken(player.uid)}
-              {@const token = camelToken(player.uid)!}
-              <div class="token-group camel-award">
+            {#if gheeToken(player.uid)}
+              {@const token = gheeToken(player.uid)!}
+              <div class="token-group ghee-award">
                 <span class="token-group-heading"><strong>बरनी टोकन:</strong><span>{token.value} का</span></span>
                 <span class="collected-tokens">
                   <span
@@ -112,15 +112,15 @@
                     role="img"
                     aria-label={tokenName(token)}
                     title={tokenName(token)}
-                    data-collected-camel-token
+                    data-collected-ghee-token
                   ><TokenChip {token} /></span>
                 </span>
               </div>
             {/if}
           </div>
           <div class="score-components">
-            <span class="camel-total">
-              <img src={componentImage('camel')} alt="" />
+            <span class="ghee-total">
+              <img src={componentImage('ghee')} alt="" />
               बरनियाँ: {lobby.round.herds[player.uid]?.length ?? 0}
             </span>
             <span class="score-seals">
@@ -250,9 +250,9 @@
     margin-top: 0.3rem;
     font-size: clamp(0.58rem, 1.3vmin, 0.7rem);
   }
-  .camel-total, .score-seals { display: flex; align-items: center; gap: 0.18rem; }
-  .camel-total { white-space: nowrap; }
-  .camel-total img { width: 1.8rem; height: 1.8rem; border-radius: 50%; object-fit: cover; }
+  .ghee-total, .score-seals { display: flex; align-items: center; gap: 0.18rem; }
+  .ghee-total { white-space: nowrap; }
+  .ghee-total img { width: 1.8rem; height: 1.8rem; border-radius: 50%; object-fit: cover; }
   .score-seals { flex-wrap: wrap; justify-content: flex-end; }
   .score-seals img { width: 1.35rem; height: 1.35rem; border-radius: 50%; filter: grayscale(1); opacity: 0.25; object-fit: cover; }
   .score-seals img.earned { filter: none; opacity: 1; }

@@ -6,7 +6,7 @@
   import { assets as assetBase } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { initializeFirebase } from '$lib/firebase';
-  import { goodLabel, BOT_LABELS, SEAL, GAME_TITLE } from '$lib/config';
+  import { goodLabel, BOT_LABELS, SEAL, GAME_TITLE , artFile } from '$lib/config';
   import {
     createGameRepository,
     gameRoomExists,
@@ -43,12 +43,12 @@
   type ActionMovementPlan = {
     activityId: string;
     cardId: string;
-    kind: Good | 'camel' | 'card-back';
+    kind: Good | 'ghee' | 'card-back';
     sourceBox: DOMRect;
     destinationSelector: string;
     delay: number;
     concealDestination: boolean;
-    revealKind?: Good | 'camel';
+    revealKind?: Good | 'ghee';
   };
 
   let status = $state<
@@ -68,7 +68,7 @@
     key: number;
     marketCardId: string;
     cardId: string;
-    kind: Good | 'camel';
+    kind: Good | 'ghee';
     label: string;
     startLeft: number;
     startTop: number;
@@ -96,8 +96,8 @@
     key: number;
     activityId: string;
     cardId: string;
-    kind: Good | 'camel' | 'card-back';
-    revealKind?: Good | 'camel';
+    kind: Good | 'ghee' | 'card-back';
+    revealKind?: Good | 'ghee';
     concealsDestination: boolean;
     label: string;
     startLeft: number;
@@ -125,12 +125,12 @@
   let activeBotWorker: Worker | undefined;
   let cancelActiveBotSearch: (() => void) | undefined;
   let selectedHand = $state<string[]>([]);
-  let selectedCamelId = $state<string | null>(null);
+  let selectedGheeId = $state<string | null>(null);
   let draggedReturnId = $state<string | null>(null);
-  let draggedReturnSource = $state<'hand' | 'camel' | null>(null);
+  let draggedReturnSource = $state<'hand' | 'ghee' | null>(null);
   let pointerReturnDrag = $state<{
     cardId: string;
-    source: 'hand' | 'camel';
+    source: 'hand' | 'ghee';
     pointerId: number;
     startX: number;
     startY: number;
@@ -141,8 +141,8 @@
   let suppressReturnClickId = $state<string | null>(null);
   const goods: Good[] = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'];
   const bonusSizes = ['3', '4', '5'] as const;
-  const componentImage = (kind: Good | 'camel' | 'seal' | 'card-back') =>
-    `${assetBase}/components/${kind}.webp`;
+  const componentImage = (kind: Good | 'ghee' | 'seal' | 'card-back') =>
+    `${assetBase}/components/${artFile(kind)}.webp`;
   const opponentPlayer = () => lobby.players.find((player) => player.uid !== uid);
   const opponentUid = () => opponentPlayer()?.uid ?? '';
   const opponentHandCount = () => lobby.round?.hands[opponentUid()]?.length ?? 0;
@@ -483,11 +483,11 @@
     }
   }
 
-  async function takeCamels() {
+  async function takeGhees() {
     if (!repository || lobby.round?.activeUid !== uid) return;
     busy = true;
     try {
-      await repository.append('cards/taken-camels', {
+      await repository.append('cards/taken-ghees', {
         roundNumber: lobby.round.number,
         turnNumber: lobby.round.turnNumber
       });
@@ -535,7 +535,7 @@
   async function confirmPendingDraw() {
     const draw = pendingDraw;
     if (!draw || draw.activeUid !== uid) return;
-    if (draw.kind === 'camels') await takeCamels();
+    if (draw.kind === 'ghees') await takeGhees();
     else await takeOne(draw.cardIds[0]);
   }
 
@@ -552,7 +552,7 @@
     returnFlights = [];
     activeExchangeTarget = null;
     selectedHand = [];
-    selectedCamelId = null;
+    selectedGheeId = null;
     draggedReturnId = null;
     draggedReturnSource = null;
   }
@@ -569,24 +569,24 @@
     return lobby.round?.hands[uid]?.find(({ id }) => id === cardId);
   }
 
-  function herdCamel(cardId: string): Card | undefined {
+  function herdGhee(cardId: string): Card | undefined {
     return lobby.round?.herds[uid]?.find(({ id }) => id === cardId);
   }
 
   function exchangeReturnCard(marketCardId: string): Card | undefined {
     const returnId = exchangeLoads[marketCardId];
-    return returnId ? handCard(returnId) ?? herdCamel(returnId) : undefined;
+    return returnId ? handCard(returnId) ?? herdGhee(returnId) : undefined;
   }
 
   function returnCard(cardId: string): Card | undefined {
-    return handCard(cardId) ?? herdCamel(cardId);
+    return handCard(cardId) ?? herdGhee(cardId);
   }
 
   function marketGood(cardId: string): Card | undefined {
-    return lobby.round?.market.find(({ id, kind }) => id === cardId && kind !== 'camel');
+    return lobby.round?.market.find(({ id, kind }) => id === cardId && kind !== 'ghee');
   }
 
-  function availableCamel(marketCardId: string): Card | undefined {
+  function availableGhee(marketCardId: string): Card | undefined {
     const currentReturn = exchangeLoads[marketCardId];
     const usedReturns = new Set(
       Object.entries(exchangeLoads)
@@ -619,7 +619,7 @@
     if (
       pendingDraw ||
       !marketGood(marketCardId) ||
-      (!handCard(returnCardId) && !herdCamel(returnCardId))
+      (!handCard(returnCardId) && !herdGhee(returnCardId))
     ) {
       return;
     }
@@ -632,7 +632,7 @@
     );
     exchangeLoads = { ...nextLoads, [marketCardId]: returnCardId };
     selectedHand = selectedHand.filter((id) => id !== returnCardId);
-    if (selectedCamelId === returnCardId) selectedCamelId = null;
+    if (selectedGheeId === returnCardId) selectedGheeId = null;
     activeExchangeTarget = null;
   }
 
@@ -699,10 +699,10 @@
     const selectedReturn = selectedHand.find(
       (cardId) => !exchangeReturnIds().includes(cardId) && handCard(cardId)
     ) ?? (
-      selectedCamelId &&
-      !exchangeReturnIds().includes(selectedCamelId) &&
-      herdCamel(selectedCamelId)
-        ? selectedCamelId
+      selectedGheeId &&
+      !exchangeReturnIds().includes(selectedGheeId) &&
+      herdGhee(selectedGheeId)
+        ? selectedGheeId
         : undefined
     );
     if (selectedReturn) {
@@ -713,21 +713,21 @@
       activeExchangeTarget === marketCardId ? null : marketCardId;
   }
 
-  function chooseCamelSource() {
+  function chooseGheeSource() {
     if (pendingDraw) return;
-    if (suppressReturnClickId && herdCamel(suppressReturnClickId)) {
+    if (suppressReturnClickId && herdGhee(suppressReturnClickId)) {
       suppressReturnClickId = null;
       return;
     }
-    const camel = selectedCamelId
-      ? herdCamel(selectedCamelId)
-      : availableCamel(activeExchangeTarget ?? '');
-    if (!camel) return;
+    const ghee = selectedGheeId
+      ? herdGhee(selectedGheeId)
+      : availableGhee(activeExchangeTarget ?? '');
+    if (!ghee) return;
     if (activeExchangeTarget) {
-      assignExchangeReturn(activeExchangeTarget, camel.id);
+      assignExchangeReturn(activeExchangeTarget, ghee.id);
       return;
     }
-    selectedCamelId = selectedCamelId === camel.id ? null : camel.id;
+    selectedGheeId = selectedGheeId === ghee.id ? null : ghee.id;
   }
 
   function chooseHandCard(card: Card) {
@@ -754,7 +754,7 @@
   function beginReturnPointer(
     event: PointerEvent,
     cardId: string,
-    source: 'hand' | 'camel'
+    source: 'hand' | 'ghee'
   ) {
     if (!event.isPrimary || event.button !== 0 || busy || pendingDraw || status === 'offline') return;
     pointerReturnDrag = {
@@ -828,21 +828,21 @@
     return (lobby.round?.herds[uid] ?? []).filter(({ id }) => !loadedReturns.has(id));
   }
 
-  function camelStackStyle(index: number): string {
+  function gheeStackStyle(index: number): string {
     const x = index < 3 ? index * 0.42 : 0.84 + (index - 2) * 0.1;
     const y = [0.08, 0, 0.12, 0.04, 0.1][index % 5];
     const rotation = [-7, 4, -2, 7, -4, 2][index % 6];
-    return `--camel-x: ${x.toFixed(2)}rem; --camel-y: ${y.toFixed(2)}rem; --camel-rotation: ${rotation}deg; z-index: ${index + 1}`;
+    return `--ghee-x: ${x.toFixed(2)}rem; --ghee-y: ${y.toFixed(2)}rem; --ghee-rotation: ${rotation}deg; z-index: ${index + 1}`;
   }
 
-  function ownCamelStackStyle(index: number): string {
+  function ownGheeStackStyle(index: number): string {
     const x = index < 3 ? index * 0.72 : 1.44 + (index - 2) * 0.16;
     const y = [0.14, 0.02, 0.18, 0.08, 0.16][index % 5];
     const rotation = [-5, 3, -2, 5, -3, 2][index % 6];
-    return `--camel-x: ${x.toFixed(2)}rem; --camel-y: ${y.toFixed(2)}rem; --camel-rotation: ${rotation}deg; z-index: ${index + 1}`;
+    return `--ghee-x: ${x.toFixed(2)}rem; --ghee-y: ${y.toFixed(2)}rem; --ghee-rotation: ${rotation}deg; z-index: ${index + 1}`;
   }
 
-  function ownCamelStackSpan(): string {
+  function ownGheeStackSpan(): string {
     const count = ownHerdCards().length;
     if (count <= 1) return '0rem';
     const lastIndex = count - 1;
@@ -900,7 +900,7 @@
       lobby.round?.activeUid !== uid ||
       exchangeMarketIds().length > 0 ||
       Boolean(activeExchangeTarget) ||
-      Boolean(selectedCamelId) ||
+      Boolean(selectedGheeId) ||
       lobby.round.goodsTokens[kind].length === 0
     ) {
       return false;
@@ -986,7 +986,7 @@
       case 'cards/taken-one':
         description = `ने ${kinds[0] ?? 'माल'} लिया`;
         break;
-      case 'cards/taken-camels':
+      case 'cards/taken-ghees':
         description = `सभी ${count} बरनियाँ लीं`;
         break;
       case 'cards/exchanged':
@@ -1062,9 +1062,9 @@
         elementBox(`[data-return-source="${CSS.escape(cardId)}"]`);
       if (exactBox) return exactBox;
     }
-    const wasCamel = state.round?.herds[playerUid]?.some(({ id }) => id === cardId);
+    const wasGhee = state.round?.herds[playerUid]?.some(({ id }) => id === cardId);
     return elementBox(
-      wasCamel ? playerHerdSelector(playerUid) : playerHandSelector(playerUid)
+      wasGhee ? playerHerdSelector(playerUid) : playerHandSelector(playerUid)
     );
   }
 
@@ -1077,12 +1077,12 @@
     const plans: ActionMovementPlan[] = [];
     const pushPlan = (
       cardId: string,
-      kind: Good | 'camel' | 'card-back',
+      kind: Good | 'ghee' | 'card-back',
       sourceBox: DOMRect | undefined,
       destinationSelector: string,
       delay: number,
       concealDestination = true,
-      revealKind?: Good | 'camel'
+      revealKind?: Good | 'ghee'
     ) => {
       if (sourceBox) {
         plans.push({
@@ -1100,13 +1100,13 @@
     const cardKinds = activity.cardKinds ?? [];
     const cardIds = activity.cardIds ?? [];
 
-    if (activity.type === 'cards/taken-one' || activity.type === 'cards/taken-camels') {
+    if (activity.type === 'cards/taken-one' || activity.type === 'cards/taken-ghees') {
       cardIds.forEach((cardId, index) => {
         pushPlan(
           cardId,
-          (cardKinds[index] ?? 'card-back') as Good | 'camel' | 'card-back',
+          (cardKinds[index] ?? 'card-back') as Good | 'ghee' | 'card-back',
           elementBox(`[data-card-id="${CSS.escape(cardId)}"]`),
-          activity.type === 'cards/taken-camels'
+          activity.type === 'cards/taken-ghees'
             ? playerHerdSelector(activity.actorUid)
             : playerHandSelector(activity.actorUid),
           index * 90
@@ -1132,7 +1132,7 @@
       cardIds.forEach((cardId, index) => {
         pushPlan(
           cardId,
-          (cardKinds[index] ?? 'card-back') as Good | 'camel' | 'card-back',
+          (cardKinds[index] ?? 'card-back') as Good | 'ghee' | 'card-back',
           elementBox(`[data-card-id="${CSS.escape(cardId)}"]`),
           playerHandSelector(activity.actorUid),
           index * 80
@@ -1146,7 +1146,7 @@
           `[data-card-id="${CSS.escape(cardId)}"]`,
           cardIds.length * 80 + index * 80,
           true,
-          activity.returnedCardKinds?.[index] as Good | 'camel' | undefined
+          activity.returnedCardKinds?.[index] as Good | 'ghee' | undefined
         );
       });
     }
@@ -1155,7 +1155,7 @@
       cardIds.forEach((cardId, index) => {
         pushPlan(
           cardId,
-          (cardKinds[index] ?? 'card-back') as Good | 'camel' | 'card-back',
+          (cardKinds[index] ?? 'card-back') as Good | 'ghee' | 'card-back',
           playerCardSourceBox(previous, activity.actorUid, cardId),
           `[data-token-kind="${CSS.escape(cardKinds[index] ?? '')}"]`,
           index * 80,
@@ -1543,7 +1543,7 @@
                     disabled={busy || status === 'offline' || pendingDraw?.activeUid !== uid}
                     aria-label={pendingDraw?.activeUid === uid
                       ? 'चाल की पुष्टि'
-                      : pendingDraw?.kind === 'camels'
+                      : pendingDraw?.kind === 'ghees'
                         ? 'बरनी लेने की चाल बाकी'
                         : 'एक कार्ड लेने की चाल बाकी'}
                     data-card-id={card.id}
@@ -1552,18 +1552,18 @@
                   >
                     <PieceArt
                       kind="card-back"
-                      label={pendingDraw?.kind === 'camels' ? 'बरनी लें' : 'एक कार्ड लें'}
+                      label={pendingDraw?.kind === 'ghees' ? 'बरनी लें' : 'एक कार्ड लें'}
                     />
                   </button>
                 {:else if round.activeUid === uid}
                   <button
                     class="card-action"
-                    class:camel={card.kind === 'camel'}
+                    class:ghee={card.kind === 'ghee'}
                     class:arriving={arrivingCardIds.includes(card.id)}
                     type="button"
-                    disabled={busy || Boolean(pendingDraw) || status === 'offline' || (card.kind !== 'camel' && (round.hands[uid]?.length ?? 0) >= 7)}
-                    aria-label={card.kind === 'camel'
-                      ? `सभी ${round.market.filter(({ kind }) => kind === 'camel').length} बरनियाँ लें`
+                    disabled={busy || Boolean(pendingDraw) || status === 'offline' || (card.kind !== 'ghee' && (round.hands[uid]?.length ?? 0) >= 7)}
+                    aria-label={card.kind === 'ghee'
+                      ? `सभी ${round.market.filter(({ kind }) => kind === 'ghee').length} बरनियाँ लें`
                       : `${cardLabel(card.kind)} ${card.id} लें`}
                     data-card-id={card.id}
                     data-card-arriving={arrivingCardIds.includes(card.id) || undefined}
@@ -1573,7 +1573,7 @@
                   </button>
                 {:else}
                   <article
-                    class:camel={card.kind === 'camel'}
+                    class:ghee={card.kind === 'ghee'}
                     class:arriving={arrivingCardIds.includes(card.id)}
                     data-card-id={card.id}
                     data-card-arriving={arrivingCardIds.includes(card.id) || undefined}
@@ -1581,7 +1581,7 @@
                     <PieceArt kind={card.kind} label={cardLabel(card.kind)} detail={card.id} />
                   </article>
                 {/if}
-                {#if card.kind !== 'camel' && round.activeUid === uid}
+                {#if card.kind !== 'ghee' && round.activeUid === uid}
                   <button
                     class="exchange-drop-target"
                     class:loaded={Boolean(loadedReturn)}
@@ -1592,7 +1592,7 @@
                     data-exchange-target={card.id}
                     aria-label={loadedReturn
                       ? `Remove ${cardLabel(loadedReturn.kind)} ${loadedReturn.id} from the exchange for ${cardLabel(card.kind)} ${card.id}`
-                      : `Return a hand card or camel for ${cardLabel(card.kind)} ${card.id}`}
+                      : `Return a hand card or ghee for ${cardLabel(card.kind)} ${card.id}`}
                     aria-pressed={Boolean(loadedReturn) || activeExchangeTarget === card.id}
                     onclick={() => chooseExchangeDrop(card.id)}
                   >
@@ -1645,22 +1645,22 @@
             {/if}
           </div>
           <div
-            class="camel-herd opponent-herd"
+            class="ghee-herd opponent-herd"
             data-herd-destination={opponentUid()}
             role="img"
-            aria-label={`${opponentPlayer()?.displayName ?? 'Opponent'} camel herd`}
+            aria-label={`${opponentPlayer()?.displayName ?? 'Opponent'} ghee herd`}
           >
             <span>बरनियाँ</span>
-            <span class="camel-pile" aria-hidden="true">
-              {#each lobby.round.herds[opponentUid()] ?? [] as camel, index}
+            <span class="ghee-pile" aria-hidden="true">
+              {#each lobby.round.herds[opponentUid()] ?? [] as ghee, index}
                 <img
-                  class:arriving={arrivingCardIds.includes(camel.id)}
-                  src={componentImage('camel')}
+                  class:arriving={arrivingCardIds.includes(ghee.id)}
+                  src={componentImage('ghee')}
                   alt=""
                   draggable="false"
-                  data-card-id={camel.id}
-                  data-card-arriving={arrivingCardIds.includes(camel.id) || undefined}
-                  style={camelStackStyle(index)}
+                  data-card-id={ghee.id}
+                  data-card-arriving={arrivingCardIds.includes(ghee.id) || undefined}
+                  style={gheeStackStyle(index)}
                 />
               {/each}
             </span>
@@ -1689,24 +1689,24 @@
         <section class="action-dock" aria-live="polite">
           {#if pendingDraw && pendingDraw.activeUid === uid}
             <div class="draw-confirmation" role="group" aria-label="चाल की पुष्टि" data-pending-draw={pendingDraw.kind}>
-              <span>{pendingDraw.kind === 'camels' ? `बरनियाँ लें · ${pendingDraw.cardIds.length} कार्ड नीचे रखे` : 'एक कार्ड · 1 कार्ड नीचे रखा'}</span>
+              <span>{pendingDraw.kind === 'ghees' ? `बरनियाँ लें · ${pendingDraw.cardIds.length} कार्ड नीचे रखे` : 'एक कार्ड · 1 कार्ड नीचे रखा'}</span>
               <button type="button" disabled={busy || status === 'offline'} data-confirm-draw onclick={confirmPendingDraw}>पुष्टि करें</button>
               <button class="secondary" type="button" disabled={busy || status === 'offline'} data-abandon-draw onclick={abandonPendingDraw}>वापस</button>
             </div>
-          {:else if lobby.round.activeUid === uid && (exchangeMarketIds().length > 0 || activeExchangeTarget || selectedHand.length > 0 || selectedCamelId)}
+          {:else if lobby.round.activeUid === uid && (exchangeMarketIds().length > 0 || activeExchangeTarget || selectedHand.length > 0 || selectedGheeId)}
             <div class="interaction-tray">
               <p>
                 {#if activeExchangeTarget}
-                  Choose or drag a hand card or camel to the highlighted drop target.
+                  Choose or drag a hand card or ghee to the highlighted drop target.
                 {:else if exchangeMarketIds().length > 0}
                   {exchangeMarketIds().length} market
                   {exchangeMarketIds().length === 1 ? 'card' : 'cards'} loaded ·
                   hand {projectedHandSize()} / 7
-                {:else if selectedCamelId && selectedHand.length > 0}
-                  {selectedHand.length} hand {selectedHand.length === 1 ? 'card' : 'cards'} and 1 camel selected ·
+                {:else if selectedGheeId && selectedHand.length > 0}
+                  {selectedHand.length} hand {selectedHand.length === 1 ? 'card' : 'cards'} and 1 ghee selected ·
                   choose dashed return targets.
-                {:else if selectedCamelId}
-                  1 camel selected · choose a dashed return target.
+                {:else if selectedGheeId}
+                  1 ghee selected · choose a dashed return target.
                 {:else}
                   {selectedHand.length} hand {selectedHand.length === 1 ? 'card' : 'cards'} selected ·
                   choose a matching token stack or a dashed return target.
@@ -1786,63 +1786,63 @@
             </span>
             {#if lobby.round.activeUid === uid}
               <button
-                class="own-camel-stack"
+                class="own-ghee-stack"
                 data-herd-destination={uid}
-                class:selected={Boolean(selectedCamelId)}
-                class:dragging={draggedReturnSource === 'camel'}
+                class:selected={Boolean(selectedGheeId)}
+                class:dragging={draggedReturnSource === 'ghee'}
                 type="button"
                 disabled={busy || Boolean(pendingDraw) || status === 'offline' || ownHerdCards().length === 0}
                 aria-label="बदलने के लिए अपनी बरनियों में से बरनी चुनें या खींचें"
-                aria-pressed={Boolean(selectedCamelId)}
-                style={`--herd-span: ${ownCamelStackSpan()}`}
+                aria-pressed={Boolean(selectedGheeId)}
+                style={`--herd-span: ${ownGheeStackSpan()}`}
                 onpointerdown={(event) => {
-                  const camel = selectedCamelId
-                    ? herdCamel(selectedCamelId)
-                    : availableCamel(activeExchangeTarget ?? '');
-                  if (camel) beginReturnPointer(event, camel.id, 'camel');
+                  const ghee = selectedGheeId
+                    ? herdGhee(selectedGheeId)
+                    : availableGhee(activeExchangeTarget ?? '');
+                  if (ghee) beginReturnPointer(event, ghee.id, 'ghee');
                 }}
-                onclick={chooseCamelSource}
+                onclick={chooseGheeSource}
               >
                 <span
-                  class="own-camel-pile"
+                  class="own-ghee-pile"
                   aria-hidden="true"
                 >
-                  {#each ownHerdCards() as camel, index}
+                  {#each ownHerdCards() as ghee, index}
                     <span
-                      class="own-camel-card"
-                      class:selected={selectedCamelId === camel.id}
-                      class:arriving={arrivingCardIds.includes(camel.id)}
-                      data-card-id={camel.id}
-                      data-card-arriving={arrivingCardIds.includes(camel.id) || undefined}
-                      data-return-source={camel.id}
-                      style={ownCamelStackStyle(index)}
+                      class="own-ghee-card"
+                      class:selected={selectedGheeId === ghee.id}
+                      class:arriving={arrivingCardIds.includes(ghee.id)}
+                      data-card-id={ghee.id}
+                      data-card-arriving={arrivingCardIds.includes(ghee.id) || undefined}
+                      data-return-source={ghee.id}
+                      style={ownGheeStackStyle(index)}
                     >
-                      <PieceArt kind="camel" label="Camel" detail={camel.id} />
+                      <PieceArt kind="ghee" label="Ghee" detail={ghee.id} />
                     </span>
                   {/each}
                 </span>
               </button>
             {:else}
               <span
-                class="own-camel-stack"
+                class="own-ghee-stack"
                 data-herd-destination={uid}
                 role="img"
                 aria-label="आपकी बरनियाँ"
-                style={`--herd-span: ${ownCamelStackSpan()}`}
+                style={`--herd-span: ${ownGheeStackSpan()}`}
               >
                 <span
-                  class="own-camel-pile"
+                  class="own-ghee-pile"
                   aria-hidden="true"
                 >
-                  {#each lobby.round.herds[uid] ?? [] as camel, index}
+                  {#each lobby.round.herds[uid] ?? [] as ghee, index}
                     <span
-                      class="own-camel-card"
-                      class:arriving={arrivingCardIds.includes(camel.id)}
-                      data-card-id={camel.id}
-                      data-card-arriving={arrivingCardIds.includes(camel.id) || undefined}
-                      style={ownCamelStackStyle(index)}
+                      class="own-ghee-card"
+                      class:arriving={arrivingCardIds.includes(ghee.id)}
+                      data-card-id={ghee.id}
+                      data-card-arriving={arrivingCardIds.includes(ghee.id) || undefined}
+                      style={ownGheeStackStyle(index)}
                     >
-                      <PieceArt kind="camel" label="Camel" detail={camel.id} />
+                      <PieceArt kind="ghee" label="Ghee" detail={ghee.id} />
                     </span>
                   {/each}
                 </span>
@@ -2555,7 +2555,7 @@
     opacity: 0.55;
   }
   .cards .selected, button.selected { outline: 4px solid #d38b21; outline-offset: -4px; }
-  .cards article.camel { border-color: var(--danger); background: #f7d69f; }
+  .cards article.ghee { border-color: var(--danger); background: #f7d69f; }
   :global(.cards small) { color: #66746e; font-size: 0.7rem; }
   .opponent {
     display: flex;
@@ -2915,7 +2915,7 @@
   .exchange-drop-target {
     width: var(--card-size);
   }
-  .cards article.camel {
+  .cards article.ghee {
     background: var(--danger);
   }
   :global(.piece-image) {
@@ -3036,7 +3036,7 @@
     font-size: 0.65rem;
     font-style: italic;
   }
-  .camel-herd {
+  .ghee-herd {
     display: grid;
     min-width: 0;
     min-height: 44px;
@@ -3066,7 +3066,7 @@
   .own-herd-label strong {
     white-space: nowrap;
   }
-  .own-camel-stack {
+  .own-ghee-stack {
     position: relative;
     display: grid;
     width: min(100%, calc(var(--card-size) + var(--herd-span, 0rem)));
@@ -3082,22 +3082,22 @@
     touch-action: none;
     user-select: none;
   }
-  button.own-camel-stack:not(:disabled):hover {
+  button.own-ghee-stack:not(:disabled):hover {
     background: rgb(255 240 206 / 70%);
   }
-  .own-camel-stack.dragging {
+  .own-ghee-stack.dragging {
     opacity: 0.5;
   }
-  .own-camel-pile {
+  .own-ghee-pile {
     position: relative;
     display: block;
     width: min(100%, calc(var(--card-size) + var(--herd-span, 0rem)));
     height: calc(var(--card-size) + 0.4rem);
   }
-  .own-camel-card {
+  .own-ghee-card {
     position: absolute;
-    top: var(--camel-y);
-    left: var(--camel-x);
+    top: var(--ghee-y);
+    left: var(--ghee-x);
     display: grid;
     width: var(--card-size);
     height: var(--card-size);
@@ -3109,41 +3109,41 @@
     background: var(--indigo);
     box-shadow: 0 0.24rem 0.4rem rgb(24 58 55 / 28%);
     color: white;
-    transform: rotate(var(--camel-rotation));
+    transform: rotate(var(--ghee-rotation));
     transform-origin: 50% 82%;
   }
-  .own-camel-card :global(small) {
+  .own-ghee-card :global(small) {
     display: none;
   }
-  .own-camel-card.selected {
+  .own-ghee-card.selected {
     border-color: #d38b21;
     box-shadow:
       0 0 0 3px #d38b21,
       0 0.24rem 0.4rem rgb(24 58 55 / 28%);
   }
-  .camel-pile {
+  .ghee-pile {
     position: relative;
     display: block;
     width: 4.6rem;
     height: 2.25rem;
   }
-  .camel-pile img {
+  .ghee-pile img {
     position: absolute;
-    top: var(--camel-y);
-    left: var(--camel-x);
+    top: var(--ghee-y);
+    left: var(--ghee-x);
     width: 2.1rem;
     height: 2.1rem;
     border: 1px solid #315f58;
     border-radius: 0.35rem;
     box-shadow: 0 0.16rem 0.26rem rgb(24 58 55 / 30%);
     object-fit: cover;
-    transform: rotate(var(--camel-rotation));
+    transform: rotate(var(--ghee-rotation));
   }
   .opponent-herd {
     grid-template-columns: auto 3.7rem;
     min-height: 38px;
   }
-  .opponent-herd .camel-pile {
+  .opponent-herd .ghee-pile {
     width: 3.7rem;
     transform: scale(0.84);
     transform-origin: center;
@@ -3787,7 +3787,7 @@
       min-height: 2.55rem;
       margin: 0;
     }
-    .camel-herd {
+    .ghee-herd {
       min-height: 34px;
     }
   }
@@ -3880,11 +3880,11 @@
   .opponent-herd {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .opponent-herd .camel-pile {
+  .opponent-herd .ghee-pile {
     width: 5rem;
     transform: none;
   }
-  .camel-pile img {
+  .ghee-pile img {
     width: 3.5rem;
     height: 3.5rem;
   }
@@ -4008,8 +4008,8 @@
       flex-basis: 3rem;
     }
     .opponent-card-back + .opponent-card-back { margin-left: -1.35rem; }
-    .opponent-herd .camel-pile { width: 3.8rem; }
-    .camel-pile img { width: 2.8rem; height: 2.8rem; }
+    .opponent-herd .ghee-pile { width: 3.8rem; }
+    .ghee-pile img { width: 2.8rem; height: 2.8rem; }
     .opponent-private { font-size: 0.62rem; }
     .opponent-token-pile {
       height: 2.25rem;
@@ -4082,8 +4082,8 @@
       gap: 0.1rem;
     }
     .own-herd-label { font-size: 0.62rem; }
-    .own-camel-stack,
-    .own-camel-pile { max-width: 7rem; }
+    .own-ghee-stack,
+    .own-ghee-pile { max-width: 7rem; }
     .own-token-tray { min-height: 3rem; }
     .owned-token-pile {
       height: 2.5rem;
@@ -4124,7 +4124,7 @@
       flex-basis: 2.1rem;
     }
     .opponent-card-back + .opponent-card-back { margin-left: -0.8rem; }
-    .opponent-herd .camel-pile { width: 3rem; transform: scale(0.68); }
+    .opponent-herd .ghee-pile { width: 3rem; transform: scale(0.68); }
     .opponent-herd > span:first-child { display: none; }
     .action-dock { padding: 0.1rem 0.35rem; }
     .turn-guidance { grid-template-columns: auto 1fr; }
