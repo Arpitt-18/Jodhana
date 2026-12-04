@@ -4220,7 +4220,16 @@
       transform: translateY(-50%);
     }
   }
-  .shell-art { width: min(16rem, 62vw); height: auto; border-radius: 1rem; box-shadow: var(--shadow-lg); }
+  .shell-art {
+    display: block;
+    align-self: center;
+    margin-inline: auto;
+    width: min(16rem, 62vw);
+    height: auto;
+    border-radius: 1rem;
+    box-shadow: var(--shadow-lg);
+  }
+
   .mode-choice { display: grid; gap: 0.5rem; margin: 0.7rem 0; padding: 0.8rem;
                  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); }
   .mode-choice p { margin: 0; font-size: 0.85rem; opacity: 0.8; }
