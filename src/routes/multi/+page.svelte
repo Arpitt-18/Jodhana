@@ -472,6 +472,7 @@
         <div class="hand-stacks">
           {#each handByKind() as group (group.kind)}
             <div class="stack" class:ghee-stack={group.kind === 'ghee'}>
+              <span class="stack-count">{group.cards.length}</span>
               <div class="stack-cards">
                 {#each group.cards as card, i (card.id)}
                   <button
@@ -490,9 +491,6 @@
                   </button>
                 {/each}
               </div>
-              {#if group.cards.length > 1}
-                <span class="stack-count">×{group.cards.length}</span>
-              {/if}
               <span class="stack-label">{KIND_NAMES[group.kind]}</span>
             </div>
           {/each}
@@ -703,13 +701,32 @@
   .card.picked { outline: 3px solid var(--bandhani); background: #fff2f7; }
   .buybar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
             margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); font-size: 0.85rem; }
+  .hand-stacks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+                 gap: 0.9rem 0.6rem; padding: 0.4rem 0 0.2rem; }
+  .stack { display: grid; justify-items: center; gap: 0.28rem; }
+  .stack-count { font-size: 1.2rem; font-weight: 800; line-height: 1;
+                 color: var(--indigo); letter-spacing: 0.01em; }
+  .stack-cards { position: relative; width: 5.2rem; height: 5.2rem; }
+  .stack-card { position: absolute; top: 0; left: calc(var(--i, 0) * 0.45rem);
+                width: 5.2rem; height: 5.2rem; padding: 0; border: 1px solid var(--line);
+                border-radius: 6px; background: var(--surface); cursor: pointer;
+                transform: rotate(calc(var(--i, 0) * 3deg)); line-height: 0;
+                box-shadow: 0 2px 6px rgb(30 63 102 / 18%); }
+  .stack-card img { display: block; width: 100%; height: 100%;
+                    border-radius: 5px; object-fit: cover; }
+  .stack-card.selling { outline: 3px solid var(--bandhani); outline-offset: 1px; }
+  .stack-card.ghee-on { outline: 3px solid #ffdd84; outline-offset: 1px; }
+  .stack-card.flip { animation: card-flip-in 820ms ease-in-out both; }
+  .stack-label { font-size: 0.82rem; opacity: 0.82; text-align: center; }
+  .ghee-stack .stack-card { border-color: var(--brass); }
+
   @media (max-width: 900px) {
     .cols { grid-template-columns: 1fr; }
     .bhaav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .hand-stacks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem 0.4rem; }
     .stack-cards, .stack-card { width: 4.1rem; height: 4.1rem; }
     .stack-card { left: calc(var(--i, 0) * 0.38rem); }
-    .stack-count { margin-left: 3.1rem; font-size: 0.74rem; }
+    .stack-count { font-size: 1rem; }
   }
   @media (max-width: 640px) {
     .cols { grid-template-columns: 1fr; }
@@ -717,7 +734,7 @@
     .hand-stacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .stack-cards, .stack-card { width: 3.4rem; height: 3.4rem; }
     .stack-card { left: calc(var(--i, 0) * 0.3rem); }
-    .stack-count { margin-left: 2.5rem; font-size: 0.7rem; }
+    .stack-count { font-size: 0.92rem; }
     main { font-size: 0.95rem; }
   }
 </style>

@@ -70,9 +70,7 @@
     place-items: center;
     min-height: 100dvh;
     padding: 1.2rem;
-    background:
-      linear-gradient(rgb(234 240 248 / 55%), rgb(234 240 248 / 55%)),
-      var(--bg) center / cover no-repeat;
+    background: var(--bg) center / cover no-repeat fixed;
   }
 
   .hero {
