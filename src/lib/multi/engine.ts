@@ -93,9 +93,9 @@ export const SETUP: Record<
   4: { coins: 18, potsEach: 2, initial: 5, refillTo: 10, cap: 10, handEach: 2 }
 };
 
-/** Three copies in the bazaar make a good cheap, for every good. */
+/** Four copies in the bazaar make a good cheap. */
 export function cheapThreshold(_kind: MultiKind): number {
-  return 3;
+  return 4;
 }
 
 export const POT_BONUS = 10;
@@ -281,18 +281,13 @@ export function sell(
   const player = playerOf(next, uid)!;
   const sold = player.hand.filter((card) => cardIds.includes(card.id));
   player.hand = player.hand.filter((card) => !cardIds.includes(card.id));
-  // price is read *before* the cards land, so you are paid what the card showed
-  const unit = priceOf(next, kind);
+  // price is read *after* your cards land: your own sale cannot make you money
   next.bazaar.push(...sold);
-  // every card pays the post-sale unit price, minus the dalal's one-coin cut
-  const gross = unit * sold.length;
-  // namkeen is sold in the open market, no broker needed
-  const fee = kind === 'leather' ? 0 : 2;
-  const received = Math.max(1, gross - fee);
+  const unit = priceOf(next, kind);
+  // every card pays the post-sale unit price
+  const received = Math.max(1, unit * sold.length);
   player.coins += received;
-  next.log.push(
-    `${player.name} ने ${sold.length} ${kind} बेचे · ${gross} में से ${fee} दलाल का हिस्सा · ${received} सिक्के`
-  );
+  next.log.push(`${player.name} ने ${sold.length} ${kind} बेचे · ${received} सिक्के`);
   advanceTurn(next);
   return next;
 }

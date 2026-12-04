@@ -69,7 +69,6 @@
   // round banner + coin delta
   let roundBanner = $state<{ round: number; name: string } | null>(null);
   let coinDelta = $state<{ value: number; key: number } | null>(null);
-  let saleNotice = $state<{ net: number; fee: number; key: number } | null>(null);
   let lastRound = 0;
   let lastCoins: number | null = null;
 
@@ -126,10 +125,6 @@
     if (lastCoins !== null && coins !== lastCoins) {
       const diff = coins - lastCoins;
       coinDelta = { value: diff, key: Date.now() };
-      if (diff > 0) {
-        saleNotice = { net: diff, fee: 1, key: Date.now() };
-        setTimeout(() => { saleNotice = null; }, 1800);
-      }
       setTimeout(() => { coinDelta = null; }, 1100);
     }
     lastCoins = coins;
@@ -325,10 +320,10 @@
         <h2>नियम</h2>
         <ul>
           <li><img src={coinImg} alt="" /><span>सिक्के + माल = अंक</span></li>
-          <li><img src={cardImg('diamond')} alt="" /><span>3+ कार्ड = भाव</span></li>
-          <li><img src={cardImg('leather')} alt="" /><span>नमकीन बिना दलाल</span></li>
+          <li><img src={cardImg('diamond')} alt="" /><span>4+ कार्ड = भाव</span></li>
+          <li><img src={cardImg('leather')} alt="" /><span>एक चाल, एक काम</span></li>
           <li><img src={gheeImg} alt="" /><span>बरनी बहुमत +10</span></li>
-          <li><img src={cardImg('card-back')} alt="" /><span>12 दौर या डेक ख़त्म</span></li>
+          <li><img src={cardImg('card-back')} alt="" /><span>12 दौर, फिर अंक</span></li>
         </ul>
       </aside>
       <ul class="seats">
@@ -369,11 +364,6 @@
       <span>दौर {state.round}</span>
       <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '-'} की चाल`}</span>
       {#if me}
-        {#if saleNotice}
-          {#key saleNotice.key}
-            <span class="dalal-note">+{saleNotice.net} sikke · dalal ka hissa -{saleNotice.fee}</span>
-          {/key}
-        {/if}
         <span class="stat coin-stat">
           <img src={coinImg} alt="सिक्के" />{me.coins}
           {#if coinDelta}
@@ -602,16 +592,6 @@
   @keyframes banner-in { from { opacity: 0; transform: translate(-50%, -0.5rem) scale(0.96); }
                          to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
   .coin-stat { position: relative; }
-  .dalal-note { display: inline-block; margin-inline-start: 0.4rem; padding: 0.1rem 0.5rem;
-                border-radius: 99rem; background: #fff2d6; border: 1px solid var(--brass);
-                color: #7a4a00; font-size: 0.78rem; font-weight: 600;
-                animation: dalal-in 1.8s ease-out both; }
-  @keyframes dalal-in {
-    0% { opacity: 0; transform: translateY(0.3rem); }
-    12% { opacity: 1; transform: translateY(0); }
-    80% { opacity: 1; }
-    100% { opacity: 0; }
-  }
   .coin-fly { position: absolute; left: 0.1rem; top: -0.15rem; font-weight: 700; font-size: 0.9rem;
               pointer-events: none; animation: coin-fly 1.1s ease-out both; }
   .coin-fly.plus { color: #146c2e; }

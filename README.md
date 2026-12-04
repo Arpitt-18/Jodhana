@@ -111,11 +111,10 @@ Devanagari comes from `@fontsource/mukta` (body) and
 
 - **Setup:** 3 players → 24 coins, 3 pots and 2 cards each. 4 players → 18
   coins, 2 pots and 2 cards each. Bazaar opens with 5 cards.
-- **Prices:** each good has two prices, भाव and महँगा. Three copies in the
+- **Prices:** each good has two prices, भाव and महँगा. Four copies in the
   bazaar make a good cheap; fewer make it dear.
 - **Buy:** any number of cards in one action, each at the price shown.
-- **Sell:** into the bazaar, at the price shown *before* your cards land, minus
-  a two-coin dalal's cut (नमकीन is sold in the open market, no broker needed).
+- **Sell:** into the bazaar, at the price *after* your cards land.
   Your own sale
   moves the price. Half price if the bazaar overflows.
 - **Trade:** offer another player cards and pots for a kind you want; they
