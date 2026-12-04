@@ -28,8 +28,8 @@
 
 <main style={`--bg: url("${assetBase}/components/bg.webp")`}>
   <section class="hero">
-    <img class="hero-card" src={`${assetBase}/components/card-back.webp`} alt="" />
     <p class="eyebrow">मारवाड़ का खुला बाज़ार</p>
+    <img class="hero-card" src={`${assetBase}/components/card-back.webp`} alt="" />
     <h1>{MODE_NAMES.bazaar}</h1>
     <p class="lede">सस्ता खरीदें, महँगा बेचें, और बारह दौर के बाद सबसे ज़्यादा सिक्कों के साथ उठें।</p>
 
@@ -94,7 +94,7 @@
     align-self: center;
     width: min(13rem, 62%);
     height: auto;
-    margin: 0 auto 0.2rem;
+    margin: 0.15rem auto 0.35rem;
     border-radius: 1rem;
     box-shadow: 0 0.8rem 2rem rgb(30 63 102 / 28%);
   }
