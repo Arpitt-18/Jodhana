@@ -1377,18 +1377,15 @@
 
     {#if !lobby.gameId}
       <form class="join-card" onsubmit={(event) => event.preventDefault()}>
+        <div class="mode-picker">
+          <span class="mode active">2 खिलाड़ी · क्लासिक</span>
+          <a class="mode" href="multi">3–4 खिलाड़ी · बाज़ार</a>
+        </div>
         <label>
           आपका नाम
           <input maxlength="32" autocomplete="name" bind:value={displayName} />
         </label>
         <div class="create-room">
-          <label class="bot-difficulty">
-            कंप्यूटर कठिनाई
-            <select bind:value={botDifficulty}>
-              <option value="apprentice">{BOT_LABELS.apprentice}</option>
-              <option value="maharaja">{BOT_LABELS.maharaja}</option>
-            </select>
-          </label>
           <div class="create-actions">
             <button
               type="button"
@@ -1397,16 +1394,8 @@
             >
               नया खेल बनाएँ
             </button>
-            <button
-              class="secondary"
-              type="button"
-              disabled={busy || !displayName.trim()}
-              onclick={() => connect('bot')}
-            >
-              कंप्यूटर के साथ खेलें
-            </button>
           </div>
-          <span>दोनों विकल्प पाँच अक्षरों का गेम कोड बनाते हैं।</span>
+          <span>पाँच अक्षरों का गेम कोड बनता है।</span>
         </div>
         <div class="join-room">
           <label>
@@ -1458,16 +1447,6 @@
           {lobby.players.find((player) => player.uid === uid)?.ready ? 'तैयार नहीं' : 'व्यापार के लिए तैयार'}
         </button>
         {#if lobby.hostUid === uid && lobby.players.length === 1 && lobby.mode === 'standard'}
-          <label class="lobby-bot-difficulty">
-            कंप्यूटर कठिनाई
-            <select bind:value={botDifficulty}>
-              <option value="apprentice">शागिर्द</option>
-              <option value="maharaja">{BOT_LABELS.maharaja}</option>
-            </select>
-          </label>
-          <button class="secondary" type="button" disabled={busy || status === 'offline'} onclick={addComputerOpponent}>
-            कंप्यूटर प्रतिद्वंद्वी जोड़ें
-          </button>
         {/if}
         {#if lobby.hostUid === uid && lobby.players.length === 2 && lobby.players.every((player) => player.ready)}
           <button class="secondary" type="button" disabled={busy || status === 'offline'} onclick={startRound}>
@@ -4213,4 +4192,8 @@
       transform: translateY(-50%);
     }
   }
+  .mode-picker { display: flex; gap: 0.4rem; justify-content: center; margin-bottom: 0.6rem; }
+  .mode { padding: 0.35rem 0.8rem; border-radius: 99rem; border: 1px solid var(--line);
+          font-size: 0.82rem; text-decoration: none; color: var(--ink); background: var(--paper); }
+  .mode.active { background: var(--indigo); color: #fff; border-color: var(--indigo); font-weight: 600; }
 </style>

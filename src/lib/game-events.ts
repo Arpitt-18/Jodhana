@@ -15,7 +15,15 @@ export type GameEventType =
   | 'cards/taken-ghees'
   | 'cards/exchanged'
   | 'cards/sold'
-  | 'game/rematched';
+  | 'game/rematched'
+  | 'multi/created'
+  | 'multi/joined'
+  | 'multi/started'
+  | 'multi/bought'
+  | 'multi/sold'
+  | 'multi/offered'
+  | 'multi/accepted'
+  | 'multi/declined';
 
 export interface GameEvent {
   id: string;

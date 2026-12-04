@@ -1,0 +1,337 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { page } from '$app/stores';
+  import { assets as assetBase } from '$app/paths';
+  import { initializeFirebase } from '$lib/firebase';
+  import { createGameRepository, gameRoomExists, type GameRepository } from '$lib/game-repository';
+  import { generateRoomCode, isRoomCode, normalizeRoomCode } from '$lib/room-code';
+  import {
+    reduceMulti,
+    currentUid,
+    priceOf,
+    priceTier,
+    scoreOf,
+    potMajorityUid,
+    GOOD_ORDER,
+    type MultiCard,
+    type MultiKind,
+    type MultiLobby
+  } from '$lib/multi/engine';
+  import { goodLabel, artFile, GAME_TITLE } from '$lib/config';
+
+  const KIND_NAMES: Record<MultiKind, string> = {
+    diamond: 'सोना',
+    gold: 'चाँदी',
+    silver: 'छित्तर',
+    cloth: 'बंधेज',
+    spice: 'मिर्ची',
+    leather: 'नमकीन',
+    ghee: 'घी की बरनी'
+  };
+
+  let status = $state('जुड़ रहे हैं…');
+  let uid = $state('');
+  let displayName = $state('');
+  let gameId = $state('');
+  let codeInput = $state('');
+  let lobby = $state<MultiLobby | null>(null);
+  let busy = $state(false);
+  let error = $state('');
+  let repository: GameRepository | null = null;
+
+  // trade form
+  let tradeTo = $state('');
+  let tradeGive = $state<string[]>([]);
+  let tradePots = $state(0);
+  let tradeWant = $state<MultiKind>('diamond');
+
+  const state = $derived(lobby?.state ?? null);
+  const myTurn = $derived(state ? currentUid(state) === uid : false);
+  const me = $derived(state?.players.find((p) => p.uid === uid) ?? null);
+  const others = $derived(state?.players.filter((p) => p.uid !== uid) ?? []);
+  const myOffer = $derived(state?.offer && state.offer.toUid === uid ? state.offer : null);
+  const seatsNeeded = $derived((lobby?.seats.length ?? 0) < 3);
+
+  onMount(async () => {
+    try {
+      const services = await initializeFirebase();
+      uid = services.uid;
+      const requested = $page.url.searchParams.get('gameId') ?? '';
+      if (requested && isRoomCode(normalizeRoomCode(requested))) {
+        codeInput = normalizeRoomCode(requested);
+        gameId = codeInput;
+        await attach(codeInput, services.db);
+      }
+      status = '';
+    } catch (cause) {
+      status = '';
+      error = cause instanceof Error ? cause.message : 'Firebase उपलब्ध नहीं';
+    }
+  });
+
+  async function attach(id: string, db: Parameters<typeof createGameRepository>[0]) {
+    repository = createGameRepository(db, id, uid);
+    repository.subscribe(
+      (events) => {
+        lobby = reduceMulti(id, events.map((e) => ({ type: e.type, payload: e.payload, actorUid: e.actorUid })));
+      },
+      (cause) => { error = cause.message; },
+      (next) => { status = next === 'synced' ? '' : next === 'offline' ? 'ऑफ़लाइन' : 'समकालिक…'; }
+    );
+  }
+
+  async function createRoom() {
+    if (!displayName.trim() || busy) return;
+    busy = true; error = '';
+    try {
+      const services = await initializeFirebase();
+      let code = generateRoomCode();
+      let tries = 0;
+      while (tries < 8 && (await gameRoomExists(services.db, code))) { code = generateRoomCode(); tries += 1; }
+      gameId = code;
+      await attach(code, services.db);
+      await repository!.append('multi/created', { name: displayName.trim() });
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'खेल नहीं बना'; }
+    busy = false;
+  }
+
+  async function joinRoom() {
+    const code = normalizeRoomCode(codeInput);
+    if (!displayName.trim() || !isRoomCode(code) || busy) return;
+    busy = true; error = '';
+    try {
+      const services = await initializeFirebase();
+      gameId = code;
+      await attach(code, services.db);
+      await repository!.append('multi/joined', { name: displayName.trim() });
+    } catch (cause) { error = cause instanceof Error ? cause.message : 'खेल में नहीं जुड़ सके'; }
+    busy = false;
+  }
+
+  async function startGame() {
+    if (busy) return;
+    busy = true;
+    await repository!.append('multi/started', {});
+    busy = false;
+  }
+
+  async function buy(cardId: string) {
+    if (busy || !myTurn) return;
+    busy = true;
+    await repository!.append('multi/bought', { cardId });
+    busy = false;
+  }
+
+  async function sellKind(kind: MultiKind) {
+    if (busy || !myTurn || !me) return;
+    const ids = me.hand.filter((card) => card.kind === kind).map((card) => card.id);
+    if (ids.length === 0) return;
+    busy = true;
+    await repository!.append('multi/sold', { kind, cardIds: ids });
+    busy = false;
+  }
+
+  async function sendOffer() {
+    if (busy || !myTurn || !tradeTo) return;
+    busy = true;
+    await repository!.append('multi/offered', {
+      toUid: tradeTo,
+      giveCards: tradeGive,
+      givePots: tradePots,
+      wantKind: tradeWant,
+      wantPots: 0
+    });
+    tradeGive = []; tradePots = 0; tradeTo = '';
+    busy = false;
+  }
+
+  async function acceptOffer() { busy = true; await repository!.append('multi/accepted', {}); busy = false; }
+  async function declineOffer() { busy = true; await repository!.append('multi/declined', {}); busy = false; }
+
+  function toggleGive(id: string) {
+    tradeGive = tradeGive.includes(id) ? tradeGive.filter((x) => x !== id) : [...tradeGive, id];
+  }
+
+  function handByKind(): { kind: MultiKind; cards: MultiCard[] }[] {
+    if (!me) return [];
+    const order: MultiKind[] = [...GOOD_ORDER, 'ghee'];
+    return order
+      .map((kind) => ({ kind, cards: me.hand.filter((card) => card.kind === kind) }))
+      .filter((entry) => entry.cards.length > 0);
+  }
+</script>
+
+<svelte:head>
+  <title>{GAME_TITLE} — बहु-खिलाड़ी</title>
+</svelte:head>
+
+<main>
+  <header>
+    <a class="back" href="..">← मुख्य पृष्ठ</a>
+    <h1>{GAME_TITLE} · बहु-खिलाड़ी</h1>
+    {#if status}<span class="status">{status}</span>{/if}
+  </header>
+
+  {#if error}<p class="error">{error}</p>{/if}
+
+  {#if !lobby}
+    <section class="panel">
+      <h2>नया खेल या कोड से जुड़ें</h2>
+      <label>आपका नाम<input bind:value={displayName} maxlength="16" placeholder="व्यापारी का नाम" /></label>
+      <button disabled={busy || !displayName.trim()} onclick={createRoom}>नया खेल बनाएँ</button>
+      <div class="join">
+        <label>गेम कोड<input bind:value={codeInput} maxlength="5" placeholder="ABCDE" /></label>
+        <button disabled={busy || !displayName.trim() || !isRoomCode(normalizeRoomCode(codeInput))} onclick={joinRoom}>जुड़ें</button>
+      </div>
+    </section>
+  {:else if !state}
+    <section class="panel">
+      <h2>कोड: <strong class="code">{gameId}</strong></h2>
+      <p>तीन या चार खिलाड़ी चाहिए। कोड दोस्तों को भेजें।</p>
+      <ul class="seats">
+        {#each lobby.seats as seat}<li>{seat.name}</li>{/each}
+      </ul>
+      {#if lobby.hostUid === uid}
+        <button disabled={busy || seatsNeeded} onclick={startGame}>
+          {seatsNeeded ? `अभी ${lobby.seats.length}/3 खिलाड़ी` : 'खेल शुरू करें'}
+        </button>
+      {:else}
+        <p class="wait">मेज़बान के शुरू करने की प्रतीक्षा…</p>
+      {/if}
+    </section>
+  {:else}
+    <section class="bar">
+      <span>दौर {state.round}</span>
+      <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '—'} की चाल`}</span>
+      {#if me}<span>सिक्के {me.coins}</span><span>बरनियाँ {me.pots}</span>{/if}
+    </section>
+
+    {#if myOffer}
+      <section class="panel offer">
+        <h3>सौदे का प्रस्ताव</h3>
+        <p>{state.players.find((p) => p.uid === myOffer.fromUid)?.name} चाहते हैं आपका <strong>{KIND_NAMES[myOffer.wantKind]}</strong>{myOffer.wantPots ? ` + ${myOffer.wantPots} बरनियाँ` : ''}।</p>
+        <p>बदले में: {myOffer.giveCards.length} कार्ड{myOffer.givePots ? ` + ${myOffer.givePots} बरनियाँ` : ''}</p>
+        <div class="row">
+          <button disabled={busy} onclick={acceptOffer}>स्वीकार</button>
+          <button class="secondary" disabled={busy} onclick={declineOffer}>ठुकराएँ</button>
+        </div>
+      </section>
+    {/if}
+
+    <section class="panel">
+      <h2>बाज़ार</h2>
+      <div class="bazaar">
+        {#each state.bazaar as card (card.id)}
+          {@const price = priceOf(state, card.kind)}
+          {@const tier = priceTier(state, card.kind)}
+          <button class="card" disabled={busy || !myTurn || !me || me.coins < price} onclick={() => buy(card.id)}>
+            <img src={`${assetBase}/components/${artFile(card.kind)}.webp`} alt="" />
+            <span class="name">{KIND_NAMES[card.kind]}</span>
+            <span class="price" class:cheap={tier === 0}>{price} सिक्के</span>
+            <span class="tier">{tier === 0 ? 'भाव' : 'महँगा'}</span>
+          </button>
+        {/each}
+      </div>
+    </section>
+
+    <section class="cols">
+      <div class="panel">
+        <h2>आपका हाथ</h2>
+        {#if !me || me.hand.length === 0}<p class="wait">कोई कार्ड नहीं</p>{/if}
+        {#each handByKind() as group (group.kind)}
+          <div class="hand-row">
+            <span>{KIND_NAMES[group.kind]} × {group.cards.length}</span>
+            <button disabled={busy || !myTurn} onclick={() => sellKind(group.kind)}>बेचें</button>
+          </div>
+        {/each}
+      </div>
+
+      <div class="panel">
+        <h2>बाकी व्यापारी</h2>
+        {#each others as player (player.uid)}
+          <div class="hand-row">
+            <span>{player.name}</span>
+            <span>{player.coins} सिक्के · {player.pots} बरनियाँ · {player.hand.length} कार्ड</span>
+          </div>
+        {/each}
+      </div>
+    </section>
+
+    {#if myTurn && !state.offer}
+      <section class="panel">
+        <h2>सौदा</h2>
+        <div class="row">
+          <select bind:value={tradeTo}>
+            <option value="">किससे?</option>
+            {#each others as player (player.uid)}<option value={player.uid}>{player.name}</option>{/each}
+          </select>
+          <select bind:value={tradeWant}>
+            {#each [...GOOD_ORDER, 'ghee'] as kind (kind)}<option value={kind}>{KIND_NAMES[kind]} चाहिए</option>{/each}
+          </select>
+        </div>
+        <p class="hint">अपने कार्ड चुनें (एक या अधिक):</p>
+        <div class="chips">
+          {#each me?.hand ?? [] as card (card.id)}
+            <button class="chip" class:on={tradeGive.includes(card.id)} onclick={() => toggleGive(card.id)}>{KIND_NAMES[card.kind]}</button>
+          {/each}
+        </div>
+        <div class="row">
+          <label class="inline">बरनियाँ<input type="number" min="0" max={me?.pots ?? 0} bind:value={tradePots} /></label>
+          <button disabled={busy || !tradeTo || (tradeGive.length === 0 && tradePots === 0)} onclick={sendOffer}>प्रस्ताव भेजें</button>
+        </div>
+      </section>
+    {/if}
+
+    {#if state.finished}
+      <section class="panel">
+        <h2>खेल समाप्त</h2>
+        {#each [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid)) as player (player.uid)}
+          <div class="hand-row">
+            <span>{player.name}{potMajorityUid(state) === player.uid ? ' · बरनी बहुमत' : ''}</span>
+            <strong>{scoreOf(state, player.uid)}</strong>
+          </div>
+        {/each}
+      </section>
+    {/if}
+  {/if}
+</main>
+
+<style>
+  main { max-width: 68rem; margin: 0 auto; padding: 1rem; display: grid; gap: 0.8rem; }
+  header { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+  h1 { font-family: var(--font-display); font-size: 1.3rem; margin: 0; }
+  h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0 0 0.5rem; }
+  .back { color: var(--ink); text-decoration: none; border: 1px solid var(--line); padding: 0.25rem 0.6rem; border-radius: 99rem; font-size: 0.85rem; }
+  .status { font-size: 0.8rem; color: var(--bandhani); }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.8rem; box-shadow: var(--shadow); }
+  .cols { display: grid; gap: 0.8rem; grid-template-columns: 1fr 1fr; }
+  .bar { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.9rem; padding: 0.5rem 0.8rem; background: var(--surface-soft); border-radius: var(--radius-sm); }
+  .bar .mine { font-weight: 700; color: var(--bandhani); }
+  .bazaar { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+  .card { display: grid; gap: 0.15rem; justify-items: center; padding: 0.4rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); cursor: pointer; }
+  .card:disabled { opacity: 0.55; cursor: not-allowed; }
+  .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+  .card .name { font-size: 0.78rem; font-weight: 600; }
+  .card .price { font-size: 0.78rem; }
+  .card .price.cheap { color: #2f6b3f; font-weight: 700; }
+  .card .tier { font-size: 0.65rem; color: var(--ink); opacity: 0.65; }
+  .hand-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
+  .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem; }
+  .chips { display: flex; gap: 0.3rem; flex-wrap: wrap; margin: 0.3rem 0; }
+  .chip { font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 99rem; border: 1px solid var(--line); background: var(--paper); }
+  .chip.on { background: var(--indigo); color: #fff; }
+  label { display: grid; gap: 0.2rem; font-size: 0.8rem; }
+  label.inline { display: flex; align-items: center; gap: 0.4rem; }
+  input, select { padding: 0.4rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; }
+  input[type='number'] { width: 4rem; }
+  button { padding: 0.45rem 0.9rem; border: 0; border-radius: 99rem; background: var(--indigo); color: #fff; font: inherit; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary { background: var(--sandstone); }
+  .join { display: flex; gap: 0.5rem; align-items: end; margin-top: 0.6rem; }
+  .code { letter-spacing: 0.2em; font-size: 1.4rem; }
+  .seats { list-style: none; padding: 0; display: grid; gap: 0.25rem; }
+  .error { background: #7a1f1f; color: #fff; padding: 0.5rem 0.8rem; border-radius: var(--radius-sm); }
+  .wait, .hint { font-size: 0.8rem; opacity: 0.7; margin: 0.2rem 0; }
+  .offer { border-color: var(--bandhani); }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+</style>
