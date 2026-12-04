@@ -116,9 +116,9 @@ Devanagari comes from `@fontsource/mukta` (body) and
 - **Buy:** any number of cards in one action, each at the price shown.
 - **Sell:** into the bazaar, at the price shown *before* your cards land, minus
   the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 1, छित्तर 2.
-- **Ghee:** a free barter card, and you may hold only one at a time. Spend it on
-  the market to take any one card. It cannot be sold, and it never passes to
-  another player.
+- **Ghee:** a free barter card. You take one at a time, but you may hold several
+  and spend them together - one pot buys one card from the bazaar. It cannot be
+  sold, and it never passes to another player.
 - **Trade:** offer another player cards for a kind you want; they accept or
   decline.
 - **Round:** everyone acts once. Then the whole bazaar goes back into the deck,

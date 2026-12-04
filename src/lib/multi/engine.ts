@@ -68,7 +68,7 @@ export const PRICES: Record<MultiKind, [number, number]> = {
   silver: [10, 18]    // छित्तर
 };
 
-/** Deck composition: 43 goods + 9 ghee. */
+/** Deck composition: 43 goods + 6 ghee. */
 export const CARD_COUNTS: Record<MultiKind, number> = {
   leather: 10,
   cloth: 8,
@@ -76,7 +76,7 @@ export const CARD_COUNTS: Record<MultiKind, number> = {
   gold: 6,
   silver: 6,
   diamond: 5,
-  ghee: 9
+  ghee: 6
 };
 
 export const GOOD_ORDER: readonly Good[] = GOODS;
@@ -213,11 +213,14 @@ function finish(state: MultiState): void {
 }
 
 function refillBazaar(state: MultiState): void {
-  // the whole bazaar goes back into the deck, gets shuffled, and 8 come out
+  // the whole bazaar goes back into the deck, gets shuffled, and 8 come out.
+  // The shuffle is seeded from the room code and the round, so every browser
+  // lands on exactly the same order - Math.random() here would desync clients.
   state.deck.push(...state.bazaar);
   state.bazaar = [];
+  const rand = mulberry32(seedFrom(`${state.gameId}:${state.round}`));
   for (let i = state.deck.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rand() * (i + 1));
     [state.deck[i], state.deck[j]] = [state.deck[j], state.deck[i]];
   }
   state.bazaar = state.deck.splice(0, state.refillTo);
@@ -247,9 +250,9 @@ export function canBuy(state: MultiState, uid: string, cardIds: string[]): boole
   if (!player) return false;
   const cards = cardIds.map((id) => state.bazaar.find((entry) => entry.id === id));
   if (cards.some((card) => !card)) return false;
+  // one ghee per purchase - but you may hold several and spend them in bulk
   const gheeTaken = cards.filter((card) => card!.kind === 'ghee').length;
-  const gheeHeld = player.hand.filter((card) => card.kind === 'ghee').length;
-  if (gheeHeld + gheeTaken > MAX_GHEE) return false;
+  if (gheeTaken > MAX_GHEE) return false;
   // every card is priced as it stands *before* the purchase
   const total = cards.reduce((sum, card) => sum + priceOf(state, card!.kind), 0);
   return player.coins >= total;
@@ -281,21 +284,30 @@ export function canSell(state: MultiState, uid: string, kind: MultiKind, cardIds
 }
 
 /** Spend your ghee on the market: give the pot back, take any one card. */
-export function barterGhee(state: MultiState, uid: string, cardId: string): MultiState {
+/** Spend ghee on the market: one pot per card taken. */
+export function barterGhee(
+  state: MultiState,
+  uid: string,
+  cardIds: string[]
+): MultiState {
   if (currentUid(state) !== uid) return state;
+  if (cardIds.length === 0) return state;
   const player = playerOf(state, uid);
   if (!player) return state;
-  const ghee = player.hand.find((card) => card.kind === 'ghee');
-  const target = state.bazaar.find((card) => card.id === cardId);
-  if (!ghee || !target || target.kind === 'ghee') return state;
+
+  const ghee = player.hand.filter((card) => card.kind === 'ghee');
+  if (ghee.length < cardIds.length) return state;
+  const targets = cardIds.map((id) => state.bazaar.find((card) => card.id === id));
+  if (targets.some((card) => !card || card.kind === 'ghee')) return state;
 
   const next = clone(state);
   const me = playerOf(next, uid)!;
-  me.hand = me.hand.filter((card) => card.id !== ghee.id);
-  me.hand.push(target);
-  next.bazaar = next.bazaar.filter((card) => card.id !== cardId);
-  next.bazaar.push(ghee);
-  next.log.push(`${me.name} ने घी से ${target.kind} लिया`);
+  const spent = ghee.slice(0, cardIds.length);
+  me.hand = me.hand.filter((card) => !spent.some((pot) => pot.id === card.id));
+  me.hand.push(...targets.map((card) => card!));
+  next.bazaar = next.bazaar.filter((card) => !cardIds.includes(card.id));
+  next.bazaar.push(...spent);
+  next.log.push(`${me.name} ने ${spent.length} घी से ${cardIds.length} कार्ड लिए`);
   advanceTurn(next);
   return next;
 }
@@ -509,7 +521,10 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
       }
       case 'multi/bartered':
         if (state) {
-          state = barterGhee(state, event.actorUid, String(event.payload.cardId));
+          const ids = Array.isArray(event.payload.cardIds)
+            ? (event.payload.cardIds as string[])
+            : [String(event.payload.cardId ?? '')];
+          state = barterGhee(state, event.actorUid, ids.filter(Boolean));
         }
         break;
       case 'multi/sold':

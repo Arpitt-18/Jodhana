@@ -69,19 +69,32 @@
 
   // ghee barter: one pot, market only
   let barterMode = $state(false);
-  const holdsGhee = $derived((me?.hand ?? []).some((card) => card.kind === 'ghee'));
+  let barterPicks = $state<string[]>([]);
+  const gheeCount = $derived((me?.hand ?? []).filter((card) => card.kind === 'ghee').length);
+  const holdsGhee = $derived(gheeCount > 0);
 
-  async function barterCard(cardId: string) {
-    if (busy || !myTurn) return;
+  function toggleBarterPick(cardId: string) {
+    if (barterPicks.includes(cardId)) {
+      barterPicks = barterPicks.filter((id) => id !== cardId);
+      return;
+    }
+    if (barterPicks.length >= gheeCount) return;   // one ghee per card
+    barterPicks = [...barterPicks, cardId];
+  }
+
+  async function sendBarter() {
+    if (busy || !myTurn || barterPicks.length === 0) return;
     busy = true;
-    await repository!.append('multi/bartered', { cardId });
+    await repository!.append('multi/bartered', { cardIds: [...barterPicks] });
+    barterPicks = [];
     barterMode = false;
     busy = false;
   }
 
   function onCardClick(card: MultiCard) {
     if (barterMode && holdsGhee && myTurn) {
-      void barterCard(card.id);
+      if (card.kind === 'ghee') return;
+      toggleBarterPick(card.id);
       return;
     }
     togglePick(card.id);
@@ -429,7 +442,7 @@
         {#each state.bazaar as card (card.id)}
           <button
             class="card"
-            class:picked={picked.includes(card.id)}
+            class:picked={picked.includes(card.id) || barterPicks.includes(card.id)}
             disabled={busy || !myTurn}
             aria-pressed={picked.includes(card.id)}
             onclick={() => onCardClick(card)}
@@ -450,10 +463,14 @@
       </div>
       {#if myTurn && holdsGhee}
         <div class="buybar">
-          <span>घी से कोई भी एक कार्ड लें</span>
-          <button class="secondary" class:on={barterMode} onclick={() => (barterMode = !barterMode)}>
-            {barterMode ? 'कार्ड चुनें…' : 'घी से बदलें'}
-          </button>
+          {#if barterMode}
+            <span>{barterPicks.length} / {gheeCount} घी चुने · कार्ड चुनें</span>
+            <button disabled={busy || barterPicks.length === 0} onclick={sendBarter}>घी से लें</button>
+            <button class="ghost" onclick={() => { barterMode = false; barterPicks = []; }}>रद्द</button>
+          {:else}
+            <span>{gheeCount} घी · हर घी पर एक कार्ड</span>
+            <button class="secondary" onclick={() => (barterMode = true)}>घी से बदलें</button>
+          {/if}
         </div>
       {/if}
       {#if myTurn}
