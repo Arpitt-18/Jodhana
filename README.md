@@ -1,4 +1,4 @@
-# जोधाणा — Jodhana
+# जोधाणा - Jodhana
 
 दो खेल, एक बाज़ार। ब्राउज़र में सीधे खेलें, दोस्तों के साथ।
 
@@ -10,8 +10,8 @@ Two games, one bazaar. Play in the browser with your friends.
 
 | मोड | खिलाड़ी | यह क्या है |
 | --- | --- | --- |
-| **जोधाणा** | 2 | क्लासिक व्यापारिक कार्ड खेल — माल खरीदो, बदलो, और प्रतिद्वंद्वी से पहले दो मुहरें जीतो |
-| **जोधाणा बाज़ार** | 3–4 | खुला बाज़ार — सिक्के, बदलती कीमतें, और आपसी सौदे |
+| **जोधाणा** | 2 | क्लासिक व्यापारिक कार्ड खेल - माल खरीदो, बदलो, और प्रतिद्वंद्वी से पहले दो मुहरें जीतो |
+| **जोधाणा बाज़ार** | 3–4 | खुला बाज़ार - सिक्के, बदलती कीमतें, और आपसी सौदे |
 
 **Jodhana** is the two-player trading card game: a shared market of
 five cards, declining token ladders, and two seals to win the match.
@@ -78,7 +78,7 @@ them **512 × 512** WebP.
 | `coin.webp` | Coin icon in Jodhana Bazaar |
 
 The card id for ghee is `ghee`, but the artwork file is still `camel.webp`.
-`artFile()` in `src/lib/config.ts` maps one to the other — rename the file and
+`artFile()` in `src/lib/config.ts` maps one to the other - rename the file and
 delete that one line if you prefer.
 
 **Do not use the published Jaipur artwork, logo or card layouts.** Those belong
@@ -114,7 +114,7 @@ Devanagari comes from `@fontsource/mukta` (body) and
 - **Prices:** each good has two prices, भाव and महँगा. Two or more of that good
   in the bazaar makes it cheap; one or fewer makes it dear.
 - **Buy:** any number of cards in one action, each at the price shown.
-- **Sell:** into the bazaar, priced *after* your cards land — so your own sale
+- **Sell:** into the bazaar, priced *after* your cards land - so your own sale
   moves the price. Half price if the bazaar overflows.
 - **Trade:** offer another player cards and pots for a kind you want; they
   accept or decline.
@@ -151,8 +151,8 @@ domains), or anonymous sign-in is rejected on the live site.
 | --- | --- |
 | रंग, फ़ॉन्ट, कोना, छाया | **`src/theme.css`** |
 | खेल के नाम, मोड के नाम, मुहर, माल के नाम | **`src/lib/config.ts`** |
-| कार्ड की तस्वीरें | **`static/components/`** — नौ WebP फ़ाइलें |
-| बाज़ार के नियम और कीमतें | **`src/lib/multi/engine.ts`** — `PRICES`, `SETUP`, `CARD_COUNTS` |
+| कार्ड की तस्वीरें | **`static/components/`** - नौ WebP फ़ाइलें |
+| बाज़ार के नियम और कीमतें | **`src/lib/multi/engine.ts`** - `PRICES`, `SETUP`, `CARD_COUNTS` |
 
 `src/theme.css` is imported once in `src/routes/+layout.svelte`, so every page
 inherits it.
@@ -162,7 +162,7 @@ inherits it.
 screen-reader label follows automatically.
 
 **Never rename the ids** (`diamond`, `gold`, `silver`, `cloth`, `spice`,
-`leather`, `ghee`) — those strings are the data model for both games. Change
+`leather`, `ghee`) - those strings are the data model for both games. Change
 only the right-hand side.
 
-`game-bg.webp` — 512 × 512 tiling background used behind the game market.
+`game-bg.webp` - 512 × 512 tiling background used behind the game market.

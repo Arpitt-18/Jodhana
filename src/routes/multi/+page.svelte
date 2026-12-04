@@ -254,7 +254,7 @@
       <aside class="rules-mini" aria-label="नियम">
         <h2>नियम</h2>
         <ul>
-          <li>एक चाल में एक काम — खरीदें, बेचें या सौदा करें।</li>
+          <li>एक चाल में एक काम - खरीदें, बेचें या सौदा करें।</li>
           <li>बाज़ार में तीन या अधिक कार्ड → भाव, वरना महँगा।</li>
           <li>बेचने की कीमत आपके कार्ड बाज़ार में जाने के बाद तय होती है।</li>
           <li>सबसे कम कार्ड वाला खिलाड़ी पहले खेलेगा।</li>
@@ -282,7 +282,7 @@
   {:else}
     <section class="bar">
       <span>दौर {state.round}</span>
-      <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '—'} की चाल`}</span>
+      <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '-'} की चाल`}</span>
       {#if me}
         <span class="stat"><img src={coinImg} alt="सिक्के" />{me.coins}</span>
         <span class="stat"><img src={gheeImg} alt="बरनियाँ" />{me.pots}</span>

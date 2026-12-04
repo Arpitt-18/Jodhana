@@ -1,4 +1,4 @@
-# Firebase setup (free) — online rooms
+# Firebase setup (free) - online rooms
 
 The game keeps every move in Firestore and signs players in anonymously, so it
 needs your own Firebase project. The free Spark plan is enough.
@@ -17,7 +17,7 @@ needs your own Firebase project. The free Spark plan is enough.
 
 1. **Build → Firestore Database → Create database**.
 2. Pick a region close to you (e.g. `asia-south1`).
-3. Start in **production mode** — the repo's rules do the access control.
+3. Start in **production mode** - the repo's rules do the access control.
 
 ## 4. Publish the security rules
 
@@ -79,5 +79,5 @@ authorised by default, so local play works before you touch step 7.
 ## For GitHub Pages builds
 
 Add the six `VITE_FIREBASE_*` values as **repository secrets**, and pass them to
-the build step as environment variables — Vite inlines them at build time, so
+the build step as environment variables - Vite inlines them at build time, so
 they must be present during `npm run build`, not at runtime.

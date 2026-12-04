@@ -25,12 +25,12 @@ for this size).
 
 Do **not** use the published Jaipur component art, logo, ornamental frames or
 card layouts. Those belong to Space Cowboys / the game's publisher. Use original
-work — drawn, commissioned, photographed by you, or generated.
+work - drawn, commissioned, photographed by you, or generated.
 
 The upstream repository used OpenAI image generation with a stated art
 direction. If you do the same, write down the prompt and date in this file, as
 the original author did, so the provenance of every asset is on the record.
 
-`coin.webp` — 512 × 512 coin icon used beside coin counts in Jodhana Bazaar.
+`coin.webp` - 512 × 512 coin icon used beside coin counts in Jodhana Bazaar.
 
-`game-bg.webp` — 512 × 512 tiling background used behind the game market.
+`game-bg.webp` - 512 × 512 tiling background used behind the game market.

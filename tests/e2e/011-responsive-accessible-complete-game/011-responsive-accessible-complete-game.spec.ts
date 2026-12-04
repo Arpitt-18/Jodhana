@@ -45,7 +45,7 @@ test('the complete table is responsive and accessible by keyboard and touch', as
   const manifestResponse = await page.request.get('/manifest.webmanifest');
   expect(manifestResponse.ok()).toBe(true);
   expect(await manifestResponse.json()).toMatchObject({
-    name: 'Jaipur — Live Card Play',
+    name: 'Jaipur - Live Card Play',
     display: 'standalone',
     theme_color: '#183a37'
   });

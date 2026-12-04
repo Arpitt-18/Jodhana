@@ -1,9 +1,9 @@
 # कार्ड की तस्वीरें / Card artwork
 
-नौ फ़ाइलें, हर एक **512 × 512**, WebP। नाम वही रखें — कोड इन्हीं नामों से
+नौ फ़ाइलें, हर एक **512 × 512**, WebP। नाम वही रखें - कोड इन्हीं नामों से
 तस्वीरें ढूँढता है। बस फ़ाइल बदल दें, कुछ और करने की ज़रूरत नहीं।
 
-Nine files, each **512 × 512**, WebP. Keep the filenames — the code looks them
+Nine files, each **512 × 512**, WebP. Keep the filenames - the code looks them
 up by name. Just replace the file; nothing else to edit.
 
 | फ़ाइल / File | किसके लिए / Used for | सुझाव / Suggested subject |
@@ -20,15 +20,15 @@ up by name. Just replace the file; nothing else to edit.
 
 ## टिप / Tips
 
-- तस्वीर के नीचे ~15% हिस्सा शांत रखें — वहाँ UI कार्ड का नाम लिखता है।
+- तस्वीर के नीचे ~15% हिस्सा शांत रखें - वहाँ UI कार्ड का नाम लिखता है।
 - पारदर्शी (transparent) PNG/WebP सबसे अच्छा बैठता है।
 - रंग बदलने हैं तो `src/theme.css` में `--good-*` variables देखें।
-- **प्रकाशित कार्ड आर्ट, लोगो या लेआउट का इस्तेमाल न करें** — वे प्रकाशक के हैं।
+- **प्रकाशित कार्ड आर्ट, लोगो या लेआउट का इस्तेमाल न करें** - वे प्रकाशक के हैं।
   अपनी कला बनवाएँ या खुद बनाएँ।
 
 ## कार्ड का फ़्रेम / Card frame
 
 सारे कार्ड पर एक जैसा फ़्रेम, कोना और छाया `src/theme.css` के `--radius`,
-`--shadow`, `--brass` से आता है — अलग-अलग स्रोत की तस्वीरें भी एक जैसी दिखेंगी।
+`--shadow`, `--brass` से आता है - अलग-अलग स्रोत की तस्वीरें भी एक जैसी दिखेंगी।
 
-`coin.webp` — 512 × 512 coin icon used beside coin counts in Jodhana Bazaar.
+`coin.webp` - 512 × 512 coin icon used beside coin counts in Jodhana Bazaar.

@@ -68,7 +68,7 @@ Do not bypass the verifier with `--no-verify`.
   idempotent.
 - Shuffle, initial player selection, and the three bonus-token supplies use a
   committed seed and versioned PRNG.
-- Persisted data uses stable card, token, goods, and player IDs—never localized
+- Persisted data uses stable card, token, goods, and player IDs-never localized
   display text.
 - Game state is a deterministic projection. Invalid, duplicate, stale, or
   incompatible events produce deterministic diagnostics and never partially
@@ -153,7 +153,7 @@ counts described in `RULES.md`.
 
 This trust model matches the sibling game and keeps the first implementation
 entirely static. Server-authoritative hidden information would require a
-different architecture—such as callable functions or a game server—and is out
+different architecture-such as callable functions or a game server-and is out
 of scope unless the trust requirement changes.
 
 ## E2E policy

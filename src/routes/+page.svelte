@@ -119,7 +119,7 @@
   let animatedTokenAwardIds = new Set<string>();
   let activeExchangeTarget = $state<string | null>(null);
   let botThinking = $state(false);
-  let choosingMode = $state(false);
+  let stage = $state<'name' | 'mode'>('name');
   let botDifficulty = $state<BotDifficulty>('apprentice');
   let scheduledBotTurnKey = '';
   let botTurnTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1381,7 +1381,7 @@
       </div>
     {/if}
 
-    {#if !lobby.gameId}
+    {#if !lobby.gameId && stage === 'name'}
       <form class="join-card" onsubmit={(event) => event.preventDefault()}>
         <label>
           आपका नाम
@@ -1392,29 +1392,13 @@
             <button
               type="button"
               disabled={busy || !displayName.trim()}
-              onclick={() => (choosingMode = true)}
+              onclick={() => (stage = 'mode')}
             >
               नया खेल बनाएँ
             </button>
           </div>
           <span>पाँच अक्षरों का गेम कोड बनता है।</span>
         </div>
-        {#if choosingMode}
-          <div class="mode-choice">
-            <p>कौन-सा खेल?</p>
-            <button type="button" disabled={busy} onclick={() => connect('create')}>
-              {MODE_NAMES.classic} · 2 खिलाड़ी
-            </button>
-            <button
-              class="secondary"
-              type="button"
-              onclick={() => goto(`multi?new=1&name=${encodeURIComponent(displayName.trim())}`)}
-            >
-              {MODE_NAMES.bazaar} · 3–4 खिलाड़ी
-            </button>
-            <button class="ghost" type="button" onclick={() => (choosingMode = false)}>वापस</button>
-          </div>
-        {/if}
         <div class="join-room">
           <label>
             पाँच अक्षरों का गेम कोड
@@ -1437,6 +1421,24 @@
           >
         </div>
       </form>
+    {:else if !lobby.gameId && stage === 'mode'}
+      <div class="mode-screen">
+        <h2>कौन-सा खेल खेलेंगे?</h2>
+        <button class="mode-card" type="button" disabled={busy} onclick={() => connect('create')}>
+          <strong>{MODE_NAMES.classic}</strong>
+          <span>2 खिलाड़ी · साझा बाज़ार, घटते दाम, दो मुहरें</span>
+        </button>
+        <button
+          class="mode-card"
+          type="button"
+          disabled={busy}
+          onclick={() => goto(`multi?new=1&name=${encodeURIComponent(displayName.trim())}`)}
+        >
+          <strong>{MODE_NAMES.bazaar}</strong>
+          <span>3-4 खिलाड़ी · सिक्के, बदलती कीमतें, आपसी सौदे</span>
+        </button>
+        <button class="ghost" type="button" onclick={() => (stage = 'name')}>वापस</button>
+      </div>
     {:else if !lobby.round}
       <section class="lobby" aria-label="खेल कक्ष">
         <img class="lobby-art" src={componentImage('card-back')} alt="" />
@@ -1464,8 +1466,8 @@
         <aside class="rules-mini" aria-label="नियम">
           <h2>नियम</h2>
           <ul>
-            <li>एक चाल में एक काम — लें, बदलें या बेचें।</li>
-            <li>सोना, चाँदी, छित्तर — कम से कम दो एक साथ बेचें।</li>
+            <li>एक चाल में एक काम - लें, बदलें या बेचें।</li>
+            <li>सोना, चाँदी, छित्तर - कम से कम दो एक साथ बेचें।</li>
             <li>तीन या अधिक बेचे तो बोनस सिक्का मिलेगा।</li>
             <li>हाथ में सात से ज़्यादा माल कार्ड नहीं।</li>
             <li>दो मुहरें जीतने वाला मैच जीतेगा।</li>
@@ -1925,7 +1927,7 @@
                       usage="supply"
                     />
                   {:else}
-                    <span class="empty-token-stack">—</span>
+                    <span class="empty-token-stack">-</span>
                   {/if}
                 </span>
                 <span class="token-supply-count">{lobby.round.goodsTokens[kind].length} left</span>
@@ -4230,6 +4232,14 @@
     box-shadow: var(--shadow-lg);
   }
 
+  .mode-screen { display: grid; gap: 0.6rem; width: min(34rem, 100%); margin: 0 auto; }
+  .mode-screen h2 { margin: 0 0 0.2rem; font-family: var(--font-display); font-size: 1.1rem; }
+  .mode-card { display: grid; gap: 0.15rem; text-align: start; padding: 0.9rem 1rem;
+               border: 1px solid var(--line); border-radius: var(--radius);
+               background: var(--paper); color: var(--ink); cursor: pointer; }
+  .mode-card:hover { border-color: var(--brass); }
+  .mode-card strong { font-family: var(--font-display); font-size: 1.05rem; }
+  .mode-card span { font-size: 0.82rem; opacity: 0.75; }
   .mode-choice { display: grid; gap: 0.5rem; margin: 0.7rem 0; padding: 0.8rem;
                  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); }
   .mode-choice p { margin: 0; font-size: 0.85rem; opacity: 0.8; }

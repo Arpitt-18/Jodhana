@@ -52,7 +52,7 @@
                 usage="rail"
               />
             {:else}
-              <span>—</span>
+              <span>-</span>
             {/if}
           </span>
           <span>{label(kind)} <strong>{round.goodsTokens[kind].length}</strong></span>

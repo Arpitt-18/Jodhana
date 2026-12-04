@@ -14,7 +14,7 @@ test('application shell reaches Firebase and renders deterministically', async (
     verifications: [
       {
         spec: 'The page exposes the stable Jaipur title',
-        check: async () => expect(page).toHaveTitle('Jaipur — Live card play')
+        check: async () => expect(page).toHaveTitle('Jaipur - Live card play')
       },
       {
         spec: 'The landing heading and six goods are visible',

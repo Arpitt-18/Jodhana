@@ -1,5 +1,5 @@
 /**
- * जोधाणा — एक जगह पर सारे नाम और लेबल।
+ * जोधाणा - एक जगह पर सारे नाम और लेबल।
  * Everything a player reads that you might want to rename lives here.
  */
 
@@ -19,7 +19,7 @@ export const GAME_TAGLINE = 'राव जोधा का दरबार';
  * मुहर का नाम / the seal you win two of.
  * बदलने के लिए सिर्फ़ ये दो पंक्तियाँ।
  * plural वही रखा गया है क्योंकि मारवाड़ी में "मुहर जोधा री" का बहुवचन
- * अलग नहीं होता — ज़रूरत हो तो बदल दें।
+ * अलग नहीं होता - ज़रूरत हो तो बदल दें।
  */
 export const SEAL = {
   name: 'मुहर जोधा री',
@@ -28,7 +28,7 @@ export const SEAL = {
 
 /**
  * कंप्यूटर प्रतिद्वंद्वी के नाम / bot difficulty labels.
- * `value` कोड में इस्तेमाल होता है — उसे मत बदलें।
+ * `value` कोड में इस्तेमाल होता है - उसे मत बदलें।
  */
 export const BOT_LABELS = {
   apprentice: 'शागिर्द',
@@ -37,7 +37,7 @@ export const BOT_LABELS = {
 
 /**
  * छह माल के नाम।
- * बाईं ओर वाली कुंजी (diamond, gold …) कोड का id है — उसे मत छेड़ें।
+ * बाईं ओर वाली कुंजी (diamond, gold …) कोड का id है - उसे मत छेड़ें।
  * दाईं ओर का नाम जो खिलाड़ी को दिखेगा।
  * रंग src/theme.css में हैं, तस्वीरें static/components/ में।
  */

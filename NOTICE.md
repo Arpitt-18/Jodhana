@@ -1,4 +1,4 @@
-# NOTICE — attribution and changes
+# NOTICE - attribution and changes
 
 ## Upstream work
 
@@ -37,7 +37,7 @@ them. "Jaipur" is a trademark of its publisher; this project uses the name
 ## Assets
 
 Every file in `static/components/` is a generated placeholder produced by
-`rename_and_art.py` in this repo's history — plain shapes and text, no third
+`rename_and_art.py` in this repo's history - plain shapes and text, no third
 party imagery. Replace them with your own work.
 
 ## Test baselines
@@ -58,7 +58,7 @@ the same behaviour.
 
 ## Changes after 2026-12-01
 
-### 2026-12-02 — wording and card ids
+### 2026-12-02 - wording and card ids
 
 1. Goods renamed: `बंधेज का कपड़ा` → **बंधेज**, `मथानिया मिर्ची` → **मिर्ची**,
    `चित्तर पत्थर` → **छित्तर**.
@@ -72,7 +72,7 @@ the same behaviour.
 4. Seal artwork is inspired by the historic Marwar flag. It is original
    artwork, not a reproduction of any publisher's or institution's emblem.
 
-### 2026-12-04 — Jodhana Bazaar
+### 2026-12-04 - Jodhana Bazaar
 
 5. **New game mode** for three to four players, in `src/lib/multi/engine.ts`
    and `src/routes/multi/+page.svelte`. It has its own rules, its own economy
@@ -87,4 +87,4 @@ the same behaviour.
 Everything in this section was authored for this project and is released under
 the same GPL-3.0 licence.
 
-`game-bg.webp` — 512 × 512 tiling background used behind the game market.
+`game-bg.webp` - 512 × 512 tiling background used behind the game market.

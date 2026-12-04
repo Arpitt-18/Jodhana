@@ -128,7 +128,7 @@
 </script>
 
 <svelte:head>
-  <title>जोधाणा — निजी हाथ</title>
+  <title>जोधाणा - निजी हाथ</title>
   <meta name="description" content="साझा जोधाणा मेज़ के लिए आपका निजी हाथ नियंत्रक।" />
 </svelte:head>
 
@@ -136,7 +136,7 @@
   <header>
     <img src={componentImage('card-back')} alt="" />
     <div>
-      <span>Tabletop {gameId || '•••••'} · Player {seat ?? '—'}</span>
+      <span>Tabletop {gameId || '•••••'} · Player {seat ?? '-'}</span>
       <h1>आपका निजी हाथ</h1>
     </div>
     <strong class:active={isActive()}>{isActive() ? 'आपकी चाल' : 'मेज़ देखें'}</strong>

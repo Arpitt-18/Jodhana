@@ -1,9 +1,9 @@
 /**
- * जोधाणा — बहु-खिलाड़ी (3–4 player) market engine.
+ * जोधाणा - बहु-खिलाड़ी (3-4 player) market engine.
  *
  * Pure and deterministic: every client reduces the same event list to the same
  * state. The deck is shuffled from a seed derived from the game id, so no
- * randomness is ever stored — only the events.
+ * randomness is ever stored - only the events.
  */
 /**
  * The six goods are defined here, not borrowed from the classic game's rule
@@ -33,7 +33,7 @@ export interface TradeOffer {
   toUid: string;
   giveCards: string[];
   givePots: number;
-  /** the kind you want — hands are hidden, so you name a good, not a card */
+  /** the kind you want - hands are hidden, so you name a good, not a card */
   wantKind: MultiKind;
   wantPots: number;
 }
@@ -324,7 +324,7 @@ export function acceptTrade(state: MultiState, uid: string): MultiState {
   const received = to.hand.filter((card) => card.kind === offer.wantKind).slice(0, 1);
   if (received.length === 0) {
     next.offer = null;
-    next.log.push('सौदा नहीं हो सका — मनचाहा माल मौजूद नहीं');
+    next.log.push('सौदा नहीं हो सका - मनचाहा माल मौजूद नहीं');
     return next;
   }
   const given = from.hand.filter((card) => offer.giveCards.includes(card.id));
