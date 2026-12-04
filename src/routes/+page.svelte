@@ -4256,8 +4256,8 @@
   .mode-choice p { margin: 0; font-size: 0.85rem; opacity: 0.8; }
   .ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
   .rules-mini { background: #133c6c; color: #fff; border-radius: var(--radius); padding: 0.7rem 0.9rem; margin: 0.8rem 0; }
-  .rules-mini h2 { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 1rem; color: #ffdd84; }
-  .rules-mini ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; font-size: 0.82rem; line-height: 1.45; }
+  .rules-mini h2 { margin: 0 0 0.45rem; font-family: var(--font-display); font-size: 1.2rem; color: #ffdd84; }
+  .rules-mini ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; font-size: 0.98rem; line-height: 1.55; }
   .mode-picker { display: flex; gap: 0.4rem; justify-content: center; margin-bottom: 0.6rem; }
   .mode { padding: 0.35rem 0.8rem; border-radius: 99rem; border: 1px solid var(--line);
           font-size: 0.82rem; text-decoration: none; color: var(--ink); background: var(--paper); }

@@ -275,9 +275,9 @@ export function sell(
   next.bazaar.push(...sold);
   // price is read *after* the cards land, so your own sale moves your price
   const unit = priceOf(next, kind);
-  const full = unit * sold.length;
-  const overflow = next.bazaar.length > next.capacity;
-  const received = overflow ? Math.max(1, Math.floor(full / 2)) : Math.max(1, full);
+  // every card pays the post-sale unit price; a big sale already hurts by
+  // pushing the price down, so there is no separate overflow penalty
+  const received = Math.max(1, unit * sold.length);
   player.coins += received;
   next.log.push(`${player.name} ने ${sold.length} ${kind} बेचे · ${received} सिक्के`);
   advanceTurn(next);
