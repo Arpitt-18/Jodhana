@@ -20,6 +20,9 @@
   --surface-soft: rgb(249 251 254 / 92%);
   --line:         rgb(30 63 102 / 18%);
   --danger:       #a23e2a;
+  --wash:         rgb(234 240 248 / 62%);
+  --cheap:        #146c2e;   /* भाव / cheap */
+  --dear:         #b3261e;   /* महँगा / dear */
 
   /* ---------- माल के रंग / good accents ---------- */
   /* कुंजी (diamond, gold …) मत बदलें - ये कोड के id हैं।
@@ -59,7 +62,7 @@ body {
   min-height: 100dvh;
   background-color: var(--paper);
   background-image:
-    linear-gradient(rgb(234 240 248 / 62%), rgb(234 240 248 / 62%)),
+    linear-gradient(var(--wash), var(--wash)),
     var(--bg, url('/components/bg.webp'));
   background-position: center center;
   background-size: cover;
@@ -68,4 +71,21 @@ body {
   color: var(--ink);
   font-family: var(--font-body);
   line-height: var(--leading-body);
+}
+
+/* ---------- गहरा मोड / dark mode ----------
+   bg.webp wahi rehta hai, sirf uske upar ki layers gehri hoti hain. */
+:root[data-theme='dark'] {
+  --ink:          #e9eefc;
+  --paper:        #0d1524;
+  --surface:      #16223a;
+  --surface-soft: rgb(22 34 58 / 92%);
+  --line:         rgb(190 210 240 / 22%);
+  --wash:         rgb(6 12 22 / 74%);
+  --cheap:        #6ee7a0;
+  --dear:         #ff9d94;
+  --danger:       #ff9d94;
+  --sandstone:    #9fb4d4;
+  --shadow:       0 2px 6px rgb(0 0 0 / 45%);
+  --shadow-lg:    0 8px 24px rgb(0 0 0 / 55%);
 }

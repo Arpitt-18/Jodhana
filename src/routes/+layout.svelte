@@ -5,6 +5,17 @@
   import { assets } from '$app/paths';
   import '../theme.css';
 
+  // theme pehle hi lagao, taaki page load par flash na ho
+  if (typeof document !== 'undefined') {
+    try {
+      if (localStorage.getItem('jodhana:theme') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    } catch {
+      /* private mode */
+    }
+  }
+
   let { children } = $props();
 </script>
 

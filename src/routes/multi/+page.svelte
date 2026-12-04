@@ -588,12 +588,12 @@
   }
   .card { position: relative; }
   .card .pair { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.9rem; font-weight: 700; }
-  .card .pair .cheap { color: #146c2e; }
-  .card .pair .dear { color: #b3261e; }
+  .card .pair .cheap { color: var(--cheap); }
+  .card .pair .dear { color: var(--dear); }
   .card .pair .slash { opacity: 0.45; }
   .card .price { font-size: 0.9rem; font-weight: 700; }
-  .card .price.cheap, .card .tier.cheap { color: #146c2e; }
-  .card .price.dear,  .card .tier.dear  { color: #b3261e; }
+  .card .price.cheap, .card .tier.cheap { color: var(--cheap); }
+  .card .price.dear,  .card .tier.dear  { color: var(--dear); }
   .card .tier { font-size: 0.75rem; }
   .hand-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
   .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem; }
@@ -615,7 +615,7 @@
   .finish { border-color: var(--brass); }
   .honour { display: flex; align-items: center; gap: 0.9rem; margin: 0.6rem 0 0.9rem;
             padding: 0.8rem 1rem; border-radius: var(--radius);
-            background: linear-gradient(180deg, #f4f8ff, #e4edfa);
+            background: linear-gradient(180deg, var(--surface), var(--paper));
             border: 1px solid var(--brass); }
   .honour img { width: 6.5rem; height: 6.5rem; object-fit: cover; border-radius: 50%;
                 border: 3px solid var(--brass); flex: 0 0 auto;
@@ -628,7 +628,7 @@
     to { transform: scale(1) rotate(0); opacity: 1; }
   }
   .finish h2 { font-size: 1.5rem; }
-  .hand-row.winner { background: #e8f0fc; border-radius: var(--radius-sm); padding-inline: 0.4rem; }
+  .hand-row.winner { background: var(--surface-soft); border-radius: var(--radius-sm); padding-inline: 0.4rem; }
   .score-detail { display: inline-flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.85rem; }
   .score-detail .plus { opacity: 0.75; }
   .score-detail .total { font-size: 1.05rem; font-weight: 700; color: var(--bandhani); }
@@ -648,8 +648,8 @@
   .bhaav-item strong { display: block; font-size: 1rem; }
   .bhaav-price { display: block; font-size: 1.12rem; font-weight: 700; }
   .bhaav-tier { font-size: 0.82rem; }
-  .bhaav-price.cheap, .bhaav-tier.cheap { color: #146c2e; }
-  .bhaav-price.dear,  .bhaav-tier.dear  { color: #b3261e; }
+  .bhaav-price.cheap, .bhaav-tier.cheap { color: var(--cheap); }
+  .bhaav-price.dear,  .bhaav-tier.dear  { color: var(--dear); }
   .round-banner { position: fixed; left: 50%; top: 18%; z-index: 50; transform: translateX(-50%);
                   display: grid; gap: 0.15rem; padding: 1rem 1.8rem; text-align: center;
                   background: #133c6c; color: #fff; border-radius: var(--radius);
@@ -661,8 +661,8 @@
                          to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
   .coin-stat { position: relative; }
   .dalal-note { display: inline-block; margin-inline-start: 0.4rem; padding: 0.1rem 0.5rem;
-                border-radius: 99rem; background: #e9f1fd; border: 1px solid var(--brass);
-                color: #1e3f66; font-size: 0.78rem; font-weight: 600;
+                border-radius: 99rem; background: var(--surface); border: 1px solid var(--brass);
+                color: var(--ink); font-size: 0.78rem; font-weight: 600;
                 animation: dalal-in 1.8s ease-out both; }
   @keyframes dalal-in {
     0% { opacity: 0; transform: translateY(0.3rem); }
@@ -672,8 +672,8 @@
   }
   .coin-fly { position: absolute; left: 0.1rem; top: -0.15rem; font-weight: 700; font-size: 0.9rem;
               pointer-events: none; animation: coin-fly 1.1s ease-out both; }
-  .coin-fly.plus { color: #146c2e; }
-  .coin-fly.minus { color: #b3261e; }
+  .coin-fly.plus { color: var(--cheap); }
+  .coin-fly.minus { color: var(--dear); }
   @keyframes coin-fly {
     0% { transform: translateY(0) scale(0.8); opacity: 0; }
     20% { opacity: 1; }

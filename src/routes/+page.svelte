@@ -1,8 +1,26 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { assets as assetBase } from '$app/paths';
   import { MODE_NAMES } from '$lib/config';
   import { isRoomCode, normalizeRoomCode } from '$lib/room-code';
+
+  let dark = $state(false);
+
+  onMount(() => {
+    dark = document.documentElement.dataset.theme === 'dark';
+  });
+
+  function toggleTheme() {
+    dark = !dark;
+    if (dark) document.documentElement.dataset.theme = 'dark';
+    else delete document.documentElement.dataset.theme;
+    try {
+      localStorage.setItem('jodhana:theme', dark ? 'dark' : 'light');
+    } catch {
+      /* private mode - theme just won't persist */
+    }
+  }
 
   let displayName = $state('');
   let codeInput = $state('');
@@ -25,6 +43,16 @@
 <svelte:head>
   <title>{MODE_NAMES.bazaar}</title>
 </svelte:head>
+
+<button
+  class="theme-toggle"
+  type="button"
+  aria-pressed={dark}
+  aria-label={dark ? 'उजला मोड' : 'गहरा मोड'}
+  onclick={toggleTheme}
+>
+  {dark ? '☀ उजला' : '☾ गहरा'}
+</button>
 
 <main>
   <section class="hero">
@@ -79,11 +107,32 @@
     gap: 0.55rem;
     width: min(30rem, 100%);
     padding: clamp(1.4rem, 5vw, 2.4rem);
-    border: 1px solid rgb(30 63 102 / 18%);
+    border: 1px solid var(--line);
     border-radius: 1.6rem;
-    background: rgb(248 251 255 / 95%);
-    box-shadow: 0 1.5rem 4rem rgb(30 63 102 / 16%);
+    background: var(--surface-soft);
+    box-shadow: var(--shadow-lg);
     text-align: center;
+  }
+
+  .theme-toggle {
+    position: fixed;
+    top: 1rem;
+    inset-inline-end: 1rem;
+    z-index: 10;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 99rem;
+    background: var(--surface-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+
+  .theme-toggle:hover {
+    border-color: var(--brass);
   }
 
   .hero-card {
