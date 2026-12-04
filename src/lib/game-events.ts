@@ -98,6 +98,7 @@ export function reduceLobby(events: GameEvent[]): LobbyState {
   const seenIds = new Set<string>();
 
   for (const event of events) {
+    if (event.type.startsWith('multi/')) continue;
     if (seenIds.has(event.id)) {
       state.diagnostics.push(`${event.id}: duplicate event ID`);
       continue;

@@ -6,6 +6,7 @@ import {
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -53,6 +54,19 @@ export function orderEventStream(remote: GameEvent[], pending: GameEvent[]): Gam
     ...[...remote].sort(compareRemoteEvents),
     ...pending.filter(({ id }) => !remoteIds.has(id)).sort(comparePendingEvents)
   ];
+}
+
+/** Which game a room belongs to - read from its first event. */
+export async function roomKind(
+  db: Firestore,
+  gameId: string
+): Promise<'empty' | 'classic' | 'bazaar'> {
+  const snapshot = await getDocs(
+    query(collection(db, 'games', gameId, 'events'), orderBy('createdAt', 'asc'), limit(3))
+  );
+  if (snapshot.empty) return 'empty';
+  const types = snapshot.docs.map((entry) => String(entry.data().type ?? ''));
+  return types.some((type) => type.startsWith('multi/')) ? 'bazaar' : 'classic';
 }
 
 export async function gameRoomExists(db: Firestore, gameId: string): Promise<boolean> {

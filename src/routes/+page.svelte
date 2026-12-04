@@ -10,6 +10,7 @@
   import {
     createGameRepository,
     gameRoomExists,
+    roomKind,
     type GameRepository
   } from '$lib/game-repository';
   import PieceArt from '$lib/PieceArt.svelte';
@@ -249,6 +250,16 @@
     busy = true;
     try {
       const services = await initializeFirebase();
+      if (mode === 'join') {
+        const kind = await roomKind(services.db, requestedGameId.trim());
+        if (kind === 'empty') {
+          throw new Error('यह गेम कोड मौजूद नहीं है - कोड जाँचें');
+        }
+        if (kind === 'bazaar') {
+          goto(`multi?gameId=${requestedGameId.trim()}&name=${encodeURIComponent(displayName.trim())}`);
+          return;
+        }
+      }
       if (mode !== 'join' && shellOnly) {
         let attempts = 0;
         do {

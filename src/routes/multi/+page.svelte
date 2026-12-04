@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
   import { assets as assetBase } from '$app/paths';
   import { initializeFirebase } from '$lib/firebase';
-  import { createGameRepository, gameRoomExists, type GameRepository } from '$lib/game-repository';
+  import { createGameRepository, gameRoomExists, roomKind, type GameRepository } from '$lib/game-repository';
   import { generateRoomCode, isRoomCode, normalizeRoomCode } from '$lib/room-code';
   import {
     reduceMulti,
@@ -114,6 +115,9 @@
         codeInput = normalizeRoomCode(requested);
         gameId = codeInput;
         await attach(codeInput, services.db);
+        if (presetName) {
+          await repository!.append('multi/joined', { name: presetName });
+        }
       }
       status = '';
     } catch (cause) {
@@ -159,6 +163,13 @@
       const services = await initializeFirebase();
       uid = services.auth.currentUser?.uid ?? '';
       if (!uid) throw new Error('साइन-इन नहीं हो सका');
+      const kind = await roomKind(services.db, code);
+      if (kind === 'empty') throw new Error('यह गेम कोड मौजूद नहीं है - कोड जाँचें');
+      if (kind === 'classic') {
+        busy = false;
+        goto(`/?gameId=${code}`);
+        return;
+      }
       gameId = code;
       await attach(code, services.db);
       await repository!.append('multi/joined', { name: displayName.trim() });
