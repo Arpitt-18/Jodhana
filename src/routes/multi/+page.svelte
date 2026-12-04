@@ -111,7 +111,7 @@
 
   $effect(() => {
     if (!state) return;
-    if (lastRound !== 0 && state.round !== lastRound) {
+    if (lastRound !== 0 && state.round !== lastRound && !state.finished) {
       const cur = currentUid(state);
       const name = state.players.find((player) => player.uid === cur)?.name ?? '';
       roundBanner = { round: state.round, name };
@@ -345,6 +345,23 @@
       {/if}
     </section>
   {:else}
+    {#if state.finished}
+      <section class="panel finish">
+        <h2>खेल समाप्त</h2>
+        <p class="wait">
+          {state.endMode === 'rounds' ? `${state.maxRounds} दौर पूरे हुए` : 'डेक खत्म हो गया'}
+        </p>
+        {#each [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid)) as player (player.uid)}
+          <div class="hand-row" class:winner={state.winnerUid === player.uid}>
+            <span>
+              {player.name}{potMajorityUid(state) === player.uid ? ' · बरनी बहुमत' : ''}
+              {#if state.winnerUid === player.uid}<strong> · विजेता</strong>{/if}
+            </span>
+            <strong class="stat"><img src={coinImg} alt="सिक्के" />{scoreOf(state, player.uid)}</strong>
+          </div>
+        {/each}
+      </section>
+    {:else}
     <section class="bar">
       <span>दौर {state.round}</span>
       <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '-'} की चाल`}</span>
@@ -499,17 +516,6 @@
         </div>
       </section>
     </div>
-
-    {#if state.finished}
-      <section class="panel">
-        <h2>खेल समाप्त</h2>
-        {#each [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid)) as player (player.uid)}
-          <div class="hand-row">
-            <span>{player.name}{potMajorityUid(state) === player.uid ? ' · बरनी बहुमत' : ''}</span>
-            <strong class="stat"><img src={coinImg} alt="सिक्के" />{scoreOf(state, player.uid)}</strong>
-          </div>
-        {/each}
-      </section>
     {/if}
   {/if}
   {#if roundBanner}
@@ -560,6 +566,9 @@
   .error { background: #7a1f1f; color: #fff; padding: 0.5rem 0.8rem; border-radius: var(--radius-sm); }
   .wait, .hint { font-size: 0.8rem; opacity: 0.7; margin: 0.2rem 0; }
   .offer { border-color: var(--bandhani); }
+  .finish { border-color: var(--brass); }
+  .finish h2 { font-size: 1.5rem; }
+  .hand-row.winner { background: #fff6d9; border-radius: var(--radius-sm); padding-inline: 0.4rem; }
   .stat { display: inline-flex; align-items: center; gap: 0.3rem; }
   .stat img { width: 1.45rem; height: 1.45rem; border-radius: 50%; object-fit: cover; }
   .stats { display: inline-flex; align-items: center; gap: 0.7rem; }

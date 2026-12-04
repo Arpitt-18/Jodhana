@@ -109,16 +109,17 @@ Devanagari comes from `@fontsource/mukta` (body) and
 
 ## बाज़ार के नियम / Bazaar rules, briefly
 
-- **Setup:** 3 players → 12 coins, 3 pots and 3 cards each, bazaar of 5.
-  4 players → 9 coins, 2 pots and 3 cards each, bazaar of 5.
-- **Prices:** each good has two prices, भाव and महँगा. Two or more of that good
-  in the bazaar makes it cheap; one or fewer makes it dear.
+- **Setup:** 3 players → 12 coins, 3 pots and 2 cards each. 4 players → 9
+  coins, 2 pots and 2 cards each. Bazaar opens with 5 cards.
+- **Prices:** each good has two prices, भाव and महँगा. सोना, चाँदी and छित्तर
+  turn cheap at three copies in the bazaar; बंधेज, मिर्ची and नमकीन at two.
 - **Buy:** any number of cards in one action, each at the price shown.
 - **Sell:** into the bazaar, priced *after* your cards land - so your own sale
   moves the price. Half price if the bazaar overflows.
 - **Trade:** offer another player cards and pots for a kind you want; they
   accept or decline.
-- **Round:** everyone acts once, then the bazaar refills.
+- **Round:** everyone acts once, then the bazaar refills to 8 cards. It can
+  never hold more than 10.
 - **End:** when the deck can no longer refill. Most coins wins, plus 5 for
   holding the most pots.
 

@@ -48,6 +48,7 @@ export interface MultiState {
   endMode: EndMode;
   maxRounds: number;
   capacity: number;
+  refillTo: number;
   players: MultiPlayer[];
   bazaar: MultiCard[];
   deck: MultiCard[];
@@ -85,15 +86,19 @@ export const GOOD_ORDER: readonly Good[] = GOODS;
 /** Per player-count setup. */
 export const SETUP: Record<
   number,
-  { coins: number; potsEach: number; capacity: number; handEach: number }
+  { coins: number; potsEach: number; initial: number; refillTo: number; cap: number; handEach: number }
 > = {
-  2: { coins: 18, potsEach: 4, capacity: 5, handEach: 3 },
-  3: { coins: 12, potsEach: 3, capacity: 5, handEach: 3 },
-  4: { coins: 9, potsEach: 2, capacity: 5, handEach: 3 }
+  2: { coins: 18, potsEach: 4, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
+  3: { coins: 12, potsEach: 3, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
+  4: { coins: 9, potsEach: 2, initial: 5, refillTo: 8, cap: 10, handEach: 2 }
 };
 
-/** Threshold: this many copies in the bazaar (or more) makes a good cheap. */
-export const CHEAP_THRESHOLD = 3;
+/** Precious goods need three copies to be cheap; the common ones need two. */
+export const HIGH_END: MultiKind[] = ['diamond', 'gold', 'silver'];
+
+export function cheapThreshold(kind: MultiKind): number {
+  return HIGH_END.includes(kind) ? 3 : 2;
+}
 
 export const POT_BONUS = 5;
 
@@ -141,7 +146,7 @@ export function countInBazaar(state: MultiState, kind: MultiKind): number {
 /** Index 0 = भाव (cheap), 1 = महँगा (dear). */
 export function priceTier(state: MultiState, kind: MultiKind): 0 | 1 {
   if (kind === 'ghee') return 1;
-  return countInBazaar(state, kind) >= CHEAP_THRESHOLD ? 0 : 1;
+  return countInBazaar(state, kind) >= cheapThreshold(kind) ? 0 : 1;
 }
 
 export function priceOf(state: MultiState, kind: MultiKind): number {
@@ -195,12 +200,12 @@ function finish(state: MultiState): void {
 }
 
 function refillBazaar(state: MultiState): void {
-  while (state.bazaar.length < state.capacity && state.deck.length > 0) {
+  while (state.bazaar.length < state.refillTo && state.deck.length > 0) {
     state.bazaar.push(state.deck.shift()!);
   }
   if (
     state.endMode === 'deck' &&
-    state.bazaar.length < state.capacity &&
+    state.bazaar.length < state.refillTo &&
     state.deck.length === 0
   ) {
     finish(state);
@@ -210,11 +215,11 @@ function refillBazaar(state: MultiState): void {
 function advanceTurn(state: MultiState): void {
   state.turnIndex += 1;
   if (state.turnIndex >= state.turnOrder.length) {
-    state.round += 1;
-    if (state.endMode === 'rounds' && state.round > state.maxRounds) {
+    if (state.endMode === 'rounds' && state.round >= state.maxRounds) {
       finish(state);
       return;
     }
+    state.round += 1;
     refillBazaar(state);
     if (!state.finished) {
       state.turnOrder = orderForRound(state.players, state.players.map((p) => p.uid));
@@ -258,7 +263,8 @@ export function canSell(state: MultiState, uid: string, kind: MultiKind, cardIds
   const player = playerOf(state, uid);
   if (!player) return false;
   const owned = new Set(player.hand.filter((card) => card.kind === kind).map((card) => card.id));
-  return cardIds.every((id) => owned.has(id));
+  if (!cardIds.every((id) => owned.has(id))) return false;
+  return state.bazaar.length + cardIds.length <= state.capacity;
 }
 
 export function sell(
@@ -393,14 +399,15 @@ export function createGame(
     }
   }
 
-  const bazaar = deck.splice(0, setup.capacity);
+  const bazaar = deck.splice(0, setup.initial);
   const state: MultiState = {
     gameId,
     started: true,
     finished: false,
     endMode: options.endMode ?? 'deck',
     maxRounds: options.rounds ?? 12,
-    capacity: setup.capacity,
+    capacity: setup.cap,
+    refillTo: setup.refillTo,
     players,
     bazaar,
     deck,
