@@ -30,7 +30,6 @@
   <section class="hero">
     <p class="eyebrow">मारवाड़ का खुला बाज़ार</p>
     <img class="hero-card" src={`${assetBase}/components/card-back.webp`} alt="" />
-    <h1>{MODE_NAMES.bazaar}</h1>
     <p class="lede">सस्ता खरीदें, महँगा बेचें, और बारह दौर के बाद सबसे ज़्यादा सिक्कों के साथ उठें।</p>
 
     <label>
