@@ -1,0 +1,166 @@
+# जोधाणा बाज़ार - Jodhana Bazaar
+
+दो से चार खिलाड़ियों का बाज़ार कार्ड खेल। ब्राउज़र में सीधे खेलें, दोस्तों के साथ।
+
+A two-to-four player market card game. Play in the browser with your friends.
+
+---
+
+## यह क्या है / What this is
+
+**जोधाणा बाज़ार** is an original game: six goods, a shared market whose prices
+move with supply, ghee pots as barter currency, and a fixed twelve-round match.
+
+It began life as a Hindi reskin of the open-source Jaipur implementation by
+Alex Nicolaou ([`anicolao/jaipur`](https://github.com/anicolao/jaipur), GPL-3.0),
+and the deck, the card ids and the market idea are inspired by *Jaipur*,
+designed by Sébastien Pauchon and published by Space Cowboys. The Bazaar rules,
+the price system, the coins and every screen are new work for this project.
+
+This project is not affiliated with Space Cowboys or with any publisher.
+
+Card ids (`diamond`, `gold`, `silver`, `cloth`, `spice`, `leather`, `ghee`) and
+all numerals stay in Latin script by design, so the card labels stay readable
+while the interface is in Devanagari.
+
+See `NOTICE.md` for the full list of changes and the attribution.
+
+---
+
+## चलाना / Running it
+
+```bash
+npm install
+cp .env.example .env      # then fill in your Firebase values
+npm run dev               # http://127.0.0.1:5185
+```
+
+Both modes need Firebase, because game state lives in Firestore. See
+[`FIREBASE-SETUP.md`](FIREBASE-SETUP.md). Without it the page loads but cannot
+create or join rooms.
+
+There are no bots: every opponent is a real person.
+
+---
+
+## कला बदलना / Swapping the art
+
+Replace these nine files in `static/components/`. Keep the filenames and keep
+them **512 × 512** WebP.
+
+| File | Used for |
+| --- | --- |
+| `diamond.webp` | सोना cards and tokens |
+| `gold.webp` | चाँदी cards and tokens |
+| `silver.webp` | छित्तर cards and tokens |
+| `cloth.webp` | बंधेज cards and tokens |
+| `spice.webp` | मिर्ची cards and tokens |
+| `leather.webp` | नमकीन cards and tokens |
+| `camel.webp` | घी की बरनी cards and the herd |
+| `seal.webp` | मुहर जोधा री |
+| `card-back.webp` | Deck back, hidden hands, bonus tokens |
+| `coin.webp` | Coin icon in Jodhana Bazaar |
+
+The card id for ghee is `ghee`, but the artwork file is still `camel.webp`.
+`artFile()` in `src/lib/config.ts` maps one to the other - rename the file and
+delete that one line if you prefer.
+
+**Do not use the published Jaipur artwork, logo or card layouts.** Those belong
+to the publisher. Draw or commission your own.
+
+---
+
+## टेक्स्ट बदलना / Editing the text
+
+There is no i18n layer: the Hindi strings are inline in the `.svelte` files.
+
+| Where | What |
+| --- | --- |
+| `src/lib/config.ts` | Game title, mode names, seal, goods labels |
+| `src/routes/+page.svelte` | Landing: name, create a game, join by code |
+| `src/routes/multi/+page.svelte` | Bazaar: lobby, market, trades, scoring |
+| `src/lib/GameSummary.svelte` | Round and match summaries |
+| `src/routes/hand/+page.svelte` | Phone hand controller |
+| `src/routes/tt/+page.svelte` | Shared tabletop mode |
+| `src/lib/score-summary.ts` | Tie-break sentences |
+
+Devanagari comes from `@fontsource/mukta` (body) and
+`@fontsource/tiro-devanagari-hindi` (headings), imported in
+`+layout.svelte`. To swap them, change `--font-body` and `--font-display` in
+`theme.css` and add the matching `@fontsource` import.
+
+---
+
+## नियम / Rules, briefly
+
+- **Setup:** 2 players → 26 coins each. 3 players → 24. 4 players → 18. Everyone
+  gets 2 cards, and the bazaar opens with 5.
+- **Prices:** each good has two prices, भाव and महँगा. Three copies in the
+  bazaar make a good cheap; fewer make it dear.
+- **Buy:** any number of cards in one action, each at the price shown.
+- **Sell:** into the bazaar, at the price shown *before* your cards land, minus
+  the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 1, छित्तर 2.
+- **Ghee:** a free barter card. You take one at a time, but you may hold several.
+  Tap the ghee mark on any bazaar card to spend one pot and take that card. It
+  cannot be sold, and it never passes to another player.
+- **Round:** everyone acts once. Then the whole bazaar goes back into the deck,
+  the deck is reshuffled, and 8 fresh cards come out.
+- **End:** after 12 rounds. Every game is the same length.
+- **Score:** coins, plus the market value of the goods still in your hand.
+
+The whole engine is in `src/lib/multi/engine.ts` and is pure: the same event
+list always reduces to the same state, and the deck is shuffled from a seed
+derived from the room code.
+
+---
+
+## प्रकाशन / Publishing on GitHub Pages
+
+`adapter-static` is configured and the base path is read from
+`PUBLIC_BASE_PATH`:
+
+- Project site (`username.github.io/jodhana`) → `PUBLIC_BASE_PATH=/jodhana`
+- Custom domain or user site → leave it empty
+
+Copy `deploy-pages.yml.example` to `.github/workflows/deploy-pages.yml`. The
+repo's original `ci-and-deploy.yml` expects Nix and Bun; delete it or set that
+up separately.
+
+**Add your domain to Firebase** (Authentication → Settings → Authorized
+domains), or anonymous sign-in is rejected on the live site.
+
+---
+
+## बदलना आसान है / Where to customise
+
+| क्या बदलना है / What | कहाँ / Where |
+| --- | --- |
+| रंग, फ़ॉन्ट, कोना, छाया | **`src/theme.css`** |
+| खेल के नाम, मोड के नाम, मुहर, माल के नाम | **`src/lib/config.ts`** |
+| कार्ड की तस्वीरें | **`static/components/`** - नौ WebP फ़ाइलें |
+| बाज़ार के नियम और कीमतें | **`src/lib/multi/engine.ts`** - `PRICES`, `SETUP`, `CARD_COUNTS` |
+
+`src/theme.css` is imported once in `src/routes/+layout.svelte`, so every page
+inherits it.
+
+`config.ts` holds `GAME_TITLE`, `MODE_NAMES`, `SEAL`, `BOT_LABELS` and
+`CARD_LABELS`. Rename a good there and every screen, log line and
+screen-reader label follows automatically.
+
+**Never rename the ids** (`diamond`, `gold`, `silver`, `cloth`, `spice`,
+`leather`, `ghee`) - those strings are the data model for both games. Change
+only the right-hand side.
+
+`game-bg.webp` - 512 × 512 tiling background used behind the game market.
+
+---
+
+## बॉट से खेल चलाना / Running games with bots
+
+`scripts/simulate.mjs` plays three-player games with simple bots and prints
+balance statistics - runtime, win margin, stagnation, and how much of each good
+changed hands.
+
+```bash
+node scripts/simulate.mjs 500          # 500 games of 12 rounds
+```

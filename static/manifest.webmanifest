@@ -1,0 +1,18 @@
+{
+  "name": "जोधाणा बाज़ार",
+  "short_name": "जोधाणा",
+  "description": "दो से चार खिलाड़ियों का बाज़ार खेल। सस्ता खरीदें, महँगा बेचें। ब्राउज़र में सीधे खेलें।",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#eaf0f8",
+  "theme_color": "#1e3f66",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
