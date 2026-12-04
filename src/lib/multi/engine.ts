@@ -62,12 +62,12 @@ export interface MultiState {
 
 /** भाव (cheap) and महँगा (dear) price for each good. */
 export const PRICES: Record<MultiKind, [number, number]> = {
-  leather: [1, 3],   // नमकीन
-  cloth: [2, 5],     // बंधेज
-  spice: [2, 5],     // मिर्ची
-  gold: [4, 7],      // चाँदी
-  diamond: [5, 8],   // सोना
-  silver: [4, 9]     // छित्तर
+  leather: [2, 6],    // नमकीन
+  cloth: [4, 10],     // बंधेज
+  spice: [4, 10],     // मिर्ची
+  gold: [8, 14],      // चाँदी
+  diamond: [10, 16],  // सोना
+  silver: [8, 18]     // छित्तर
 };
 
 /** Deck composition: 43 goods + 9 pots. */
@@ -88,19 +88,17 @@ export const SETUP: Record<
   number,
   { coins: number; potsEach: number; initial: number; refillTo: number; cap: number; handEach: number }
 > = {
-  2: { coins: 18, potsEach: 4, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
-  3: { coins: 12, potsEach: 3, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
-  4: { coins: 9, potsEach: 2, initial: 5, refillTo: 8, cap: 10, handEach: 2 }
+  2: { coins: 36, potsEach: 4, initial: 5, refillTo: 10, cap: 10, handEach: 2 },
+  3: { coins: 24, potsEach: 3, initial: 5, refillTo: 10, cap: 10, handEach: 2 },
+  4: { coins: 18, potsEach: 2, initial: 5, refillTo: 10, cap: 10, handEach: 2 }
 };
 
-/** Precious goods need three copies to be cheap; the common ones need two. */
-export const HIGH_END: MultiKind[] = ['diamond', 'gold', 'silver'];
-
-export function cheapThreshold(kind: MultiKind): number {
-  return HIGH_END.includes(kind) ? 3 : 2;
+/** Three copies in the bazaar make a good cheap, for every good. */
+export function cheapThreshold(_kind: MultiKind): number {
+  return 3;
 }
 
-export const POT_BONUS = 5;
+export const POT_BONUS = 10;
 
 // ---------------------------------------------------------------- determinism
 function mulberry32(seed: number) {
@@ -174,10 +172,22 @@ export function potMajorityUid(state: MultiState): string | null {
   return sorted[0].uid;
 }
 
+/** What the goods still in hand are worth at today's prices. */
+export function handValue(state: MultiState, uid: string): number {
+  const player = playerOf(state, uid);
+  if (!player) return 0;
+  return player.hand.reduce((sum, card) => sum + priceOf(state, card.kind), 0);
+}
+
+/** Final score: coins + the market value of unsold goods + the pot majority. */
 export function scoreOf(state: MultiState, uid: string): number {
   const player = playerOf(state, uid);
   if (!player) return 0;
-  return player.coins + (potMajorityUid(state) === uid ? POT_BONUS : 0);
+  return (
+    player.coins +
+    handValue(state, uid) +
+    (potMajorityUid(state) === uid ? POT_BONUS : 0)
+  );
 }
 
 /** Turn order for a round: fewest goods cards first, then fewest coins. */
@@ -215,7 +225,9 @@ function refillBazaar(state: MultiState): void {
 function advanceTurn(state: MultiState): void {
   state.turnIndex += 1;
   if (state.turnIndex >= state.turnOrder.length) {
-    if (state.endMode === 'rounds' && state.round >= state.maxRounds) {
+    const hitRoundLimit =
+      state.endMode === 'rounds' ? state.round >= state.maxRounds : state.round >= 40;
+    if (hitRoundLimit) {
       finish(state);
       return;
     }
@@ -263,8 +275,7 @@ export function canSell(state: MultiState, uid: string, kind: MultiKind, cardIds
   const player = playerOf(state, uid);
   if (!player) return false;
   const owned = new Set(player.hand.filter((card) => card.kind === kind).map((card) => card.id));
-  if (!cardIds.every((id) => owned.has(id))) return false;
-  return state.bazaar.length + cardIds.length <= state.capacity;
+  return cardIds.every((id) => owned.has(id));
 }
 
 export function sell(
@@ -278,14 +289,18 @@ export function sell(
   const player = playerOf(next, uid)!;
   const sold = player.hand.filter((card) => cardIds.includes(card.id));
   player.hand = player.hand.filter((card) => !cardIds.includes(card.id));
-  next.bazaar.push(...sold);
-  // price is read *after* the cards land, so your own sale moves your price
+  // price is read *before* the cards land, so you are paid what the card showed
   const unit = priceOf(next, kind);
-  // every card pays the post-sale unit price; a big sale already hurts by
-  // pushing the price down, so there is no separate overflow penalty
-  const received = Math.max(1, unit * sold.length);
+  next.bazaar.push(...sold);
+  // every card pays the post-sale unit price, minus the dalal's one-coin cut
+  const gross = unit * sold.length;
+  // namkeen is sold in the open market, no broker needed
+  const fee = kind === 'leather' ? 0 : 2;
+  const received = Math.max(1, gross - fee);
   player.coins += received;
-  next.log.push(`${player.name} ने ${sold.length} ${kind} बेचे · ${received} सिक्के`);
+  next.log.push(
+    `${player.name} ने ${sold.length} ${kind} बेचे · ${gross} में से ${fee} दलाल का हिस्सा · ${received} सिक्के`
+  );
   advanceTurn(next);
   return next;
 }

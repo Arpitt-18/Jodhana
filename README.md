@@ -109,19 +109,23 @@ Devanagari comes from `@fontsource/mukta` (body) and
 
 ## बाज़ार के नियम / Bazaar rules, briefly
 
-- **Setup:** 3 players → 12 coins, 3 pots and 2 cards each. 4 players → 9
+- **Setup:** 3 players → 24 coins, 3 pots and 2 cards each. 4 players → 18
   coins, 2 pots and 2 cards each. Bazaar opens with 5 cards.
-- **Prices:** each good has two prices, भाव and महँगा. सोना, चाँदी and छित्तर
-  turn cheap at three copies in the bazaar; बंधेज, मिर्ची and नमकीन at two.
+- **Prices:** each good has two prices, भाव and महँगा. Three copies in the
+  bazaar make a good cheap; fewer make it dear.
 - **Buy:** any number of cards in one action, each at the price shown.
-- **Sell:** into the bazaar, priced *after* your cards land - so your own sale
+- **Sell:** into the bazaar, at the price shown *before* your cards land, minus
+  a two-coin dalal's cut (नमकीन is sold in the open market, no broker needed).
+  Your own sale
   moves the price. Half price if the bazaar overflows.
 - **Trade:** offer another player cards and pots for a kind you want; they
   accept or decline.
-- **Round:** everyone acts once, then the bazaar refills to 8 cards. It can
-  never hold more than 10.
-- **End:** when the deck can no longer refill. Most coins wins, plus 5 for
-  holding the most pots.
+- **Round:** everyone acts once, then the bazaar refills to 10 cards. Sales can
+  push it above 10; the cap only governs refills.
+- **End:** after a fixed number of rounds, or when the deck runs dry (with a
+  40-round safety cap).
+- **Score:** coins, plus the market value of the goods still in your hand, plus
+  5 for holding the most pots.
 
 The whole engine is in `src/lib/multi/engine.ts` and is pure: the same event
 list always reduces to the same state, and the deck is shuffled from a seed
@@ -167,3 +171,16 @@ screen-reader label follows automatically.
 only the right-hand side.
 
 `game-bg.webp` - 512 × 512 tiling background used behind the game market.
+
+---
+
+## बॉट से खेल चलाना / Running games with bots
+
+`scripts/simulate.mjs` plays three-player games with simple bots and prints
+balance statistics - runtime, win margin, stagnation, and how much of each good
+changed hands.
+
+```bash
+node scripts/simulate.mjs 500          # 500 games, fixed 12 rounds
+node scripts/simulate.mjs 200 deck     # 200 games, deck-exhaustion mode
+```

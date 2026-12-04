@@ -13,6 +13,7 @@
     priceTier,
     scoreOf,
     potMajorityUid,
+    handValue,
     GOOD_ORDER,
     type MultiCard,
     type MultiKind,
@@ -70,6 +71,7 @@
   // round banner + coin delta
   let roundBanner = $state<{ round: number; name: string } | null>(null);
   let coinDelta = $state<{ value: number; key: number } | null>(null);
+  let saleNotice = $state<{ net: number; fee: number; key: number } | null>(null);
   let lastRound = 0;
   let lastCoins: number | null = null;
 
@@ -124,7 +126,12 @@
     const coins = me?.coins ?? null;
     if (coins === null) return;
     if (lastCoins !== null && coins !== lastCoins) {
-      coinDelta = { value: coins - lastCoins, key: Date.now() };
+      const diff = coins - lastCoins;
+      coinDelta = { value: diff, key: Date.now() };
+      if (diff > 0) {
+        saleNotice = { net: diff, fee: 1, key: Date.now() };
+        setTimeout(() => { saleNotice = null; }, 1800);
+      }
       setTimeout(() => { coinDelta = null; }, 1100);
     }
     lastCoins = coins;
@@ -319,11 +326,11 @@
       <aside class="rules-mini" aria-label="नियम">
         <h2>नियम</h2>
         <ul>
-          <li>एक चाल में एक काम - खरीदें, बेचें या सौदा करें।</li>
-          <li>बाज़ार में तीन या अधिक कार्ड → भाव, वरना महँगा।</li>
-          <li>बेचने की कीमत आपके कार्ड बाज़ार में जाने के बाद तय होती है।</li>
-          <li>सबसे कम कार्ड वाला खिलाड़ी पहले खेलेगा।</li>
-          <li>सिक्के + सबसे ज़्यादा बरनियाँ (5 अंक) = जीत।</li>
+          <li><img src={coinImg} alt="" /><span>सिक्के + माल = अंक</span></li>
+          <li><img src={cardImg('diamond')} alt="" /><span>3+ कार्ड = भाव</span></li>
+          <li><img src={cardImg('leather')} alt="" /><span>नमकीन बिना दलाल</span></li>
+          <li><img src={gheeImg} alt="" /><span>बरनी बहुमत +10</span></li>
+          <li><img src={cardImg('card-back')} alt="" /><span>12 दौर या डेक ख़त्म</span></li>
         </ul>
       </aside>
       <ul class="seats">
@@ -357,7 +364,12 @@
               {player.name}{potMajorityUid(state) === player.uid ? ' · बरनी बहुमत' : ''}
               {#if state.winnerUid === player.uid}<strong> · विजेता</strong>{/if}
             </span>
-            <strong class="stat"><img src={coinImg} alt="सिक्के" />{scoreOf(state, player.uid)}</strong>
+            <strong class="score-detail">
+              <span class="stat"><img src={coinImg} alt="सिक्के" />{player.coins}</span>
+              <span class="plus">+ {handValue(state, player.uid)} माल</span>
+              {#if potMajorityUid(state) === player.uid}<span class="plus">+ 5 बरनी</span>{/if}
+              <span class="total">= {scoreOf(state, player.uid)}</span>
+            </strong>
           </div>
         {/each}
       </section>
@@ -366,6 +378,11 @@
       <span>दौर {state.round}</span>
       <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '-'} की चाल`}</span>
       {#if me}
+        {#if saleNotice}
+          {#key saleNotice.key}
+            <span class="dalal-note">+{saleNotice.net} sikke · dalal ka hissa -{saleNotice.fee}</span>
+          {/key}
+        {/if}
         <span class="stat coin-stat">
           <img src={coinImg} alt="सिक्के" />{me.coins}
           {#if coinDelta}
@@ -397,8 +414,6 @@
       <h2>बाज़ार</h2>
       <div class="bazaar">
         {#each state.bazaar as card (card.id)}
-          {@const price = priceOf(state, card.kind)}
-          {@const tier = priceTier(state, card.kind)}
           <button
             class="card"
             class:picked={picked.includes(card.id)}
@@ -408,10 +423,6 @@
           >
             <img src={`${assetBase}/components/${artFile(card.kind)}.webp`} alt="" />
             <span class="name">{KIND_NAMES[card.kind]}</span>
-            <span class="price" class:cheap={tier === 0} class:dear={tier === 1}>{price} सिक्के</span>
-            <span class="tier" class:cheap={tier === 0} class:dear={tier === 1}>
-              {tier === 0 ? 'भाव' : 'महँगा'}
-            </span>
           </button>
         {/each}
       </div>
@@ -543,7 +554,7 @@
           background: var(--paper); color: var(--ink); cursor: pointer; }
   .card:disabled { opacity: 0.55; cursor: not-allowed; }
   .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
-  .card .name { font-size: 0.92rem; font-weight: 600; }
+  .card .name { font-size: 0.95rem; font-weight: 600; margin-top: 0.15rem; }
   .card .price { font-size: 0.9rem; font-weight: 700; }
   .card .price.cheap, .card .tier.cheap { color: #146c2e; }
   .card .price.dear,  .card .tier.dear  { color: #b3261e; }
@@ -569,6 +580,9 @@
   .finish { border-color: var(--brass); }
   .finish h2 { font-size: 1.5rem; }
   .hand-row.winner { background: #fff6d9; border-radius: var(--radius-sm); padding-inline: 0.4rem; }
+  .score-detail { display: inline-flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.85rem; }
+  .score-detail .plus { opacity: 0.75; }
+  .score-detail .total { font-size: 1.05rem; font-weight: 700; color: var(--bandhani); }
   .stat { display: inline-flex; align-items: center; gap: 0.3rem; }
   .stat img { width: 1.45rem; height: 1.45rem; border-radius: 50%; object-fit: cover; }
   .stats { display: inline-flex; align-items: center; gap: 0.7rem; }
@@ -597,6 +611,16 @@
   @keyframes banner-in { from { opacity: 0; transform: translate(-50%, -0.5rem) scale(0.96); }
                          to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
   .coin-stat { position: relative; }
+  .dalal-note { display: inline-block; margin-inline-start: 0.4rem; padding: 0.1rem 0.5rem;
+                border-radius: 99rem; background: #fff2d6; border: 1px solid var(--brass);
+                color: #7a4a00; font-size: 0.78rem; font-weight: 600;
+                animation: dalal-in 1.8s ease-out both; }
+  @keyframes dalal-in {
+    0% { opacity: 0; transform: translateY(0.3rem); }
+    12% { opacity: 1; transform: translateY(0); }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
   .coin-fly { position: absolute; left: 0.1rem; top: -0.15rem; font-weight: 700; font-size: 0.9rem;
               pointer-events: none; animation: coin-fly 1.1s ease-out both; }
   .coin-fly.plus { color: #146c2e; }
