@@ -64,6 +64,15 @@
     return () => clearTimeout(timer);
   });
 
+  // sell selection
+  let selling = $state<string[]>([]);
+
+  // round banner + coin delta
+  let roundBanner = $state<{ round: number; name: string } | null>(null);
+  let coinDelta = $state<{ value: number; key: number } | null>(null);
+  let lastRound = 0;
+  let lastCoins: number | null = null;
+
   // bazaar selection
   let picked = $state<string[]>([]);
   let lastTurn = $state('');
@@ -96,7 +105,29 @@
     if ((cur ?? '') !== lastTurn) {
       lastTurn = cur ?? '';
       picked = [];
+      selling = [];
     }
+  });
+
+  $effect(() => {
+    if (!state) return;
+    if (lastRound !== 0 && state.round !== lastRound) {
+      const cur = currentUid(state);
+      const name = state.players.find((player) => player.uid === cur)?.name ?? '';
+      roundBanner = { round: state.round, name };
+      setTimeout(() => { roundBanner = null; }, 2600);
+    }
+    lastRound = state.round;
+  });
+
+  $effect(() => {
+    const coins = me?.coins ?? null;
+    if (coins === null) return;
+    if (lastCoins !== null && coins !== lastCoins) {
+      coinDelta = { value: coins - lastCoins, key: Date.now() };
+      setTimeout(() => { coinDelta = null; }, 1100);
+    }
+    lastCoins = coins;
   });
 
   onMount(async () => {
@@ -193,6 +224,29 @@
     busy = true;
     await repository!.append('multi/bought', { cardIds: [...picked] });
     picked = [];
+    busy = false;
+  }
+
+  function toggleSell(card: MultiCard) {
+    if (!myTurn) return;
+    const kindOf = (id: string) => me?.hand.find((entry) => entry.id === id)?.kind;
+    const current = selling.length > 0 ? kindOf(selling[0]) : null;
+    if (current && card.kind !== current) {
+      selling = [card.id];
+      return;
+    }
+    selling = selling.includes(card.id)
+      ? selling.filter((id) => id !== card.id)
+      : [...selling, card.id];
+  }
+
+  async function sellSelected() {
+    if (busy || !myTurn || selling.length === 0) return;
+    const kind = me?.hand.find((entry) => entry.id === selling[0])?.kind;
+    if (!kind) return;
+    busy = true;
+    await repository!.append('multi/sold', { kind, cardIds: [...selling] });
+    selling = [];
     busy = false;
   }
 
@@ -295,7 +349,16 @@
       <span>दौर {state.round}</span>
       <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '-'} की चाल`}</span>
       {#if me}
-        <span class="stat"><img src={coinImg} alt="सिक्के" />{me.coins}</span>
+        <span class="stat coin-stat">
+          <img src={coinImg} alt="सिक्के" />{me.coins}
+          {#if coinDelta}
+            {#key coinDelta.key}
+              <span class="coin-fly" class:plus={coinDelta.value > 0} class:minus={coinDelta.value < 0}>
+                {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
+              </span>
+            {/key}
+          {/if}
+        </span>
         <span class="stat"><img src={gheeImg} alt="बरनियाँ" />{me.pots}</span>
       {/if}
       <span class="mode-tag">{state.endMode === 'rounds' ? `${state.maxRounds} दौर` : 'डेक खत्म'}</span>
@@ -328,8 +391,10 @@
           >
             <img src={`${assetBase}/components/${artFile(card.kind)}.webp`} alt="" />
             <span class="name">{KIND_NAMES[card.kind]}</span>
-            <span class="price" class:cheap={tier === 0}>{price} सिक्के</span>
-            <span class="tier">{tier === 0 ? 'भाव' : 'महँगा'}</span>
+            <span class="price" class:cheap={tier === 0} class:dear={tier === 1}>{price} सिक्के</span>
+            <span class="tier" class:cheap={tier === 0} class:dear={tier === 1}>
+              {tier === 0 ? 'भाव' : 'महँगा'}
+            </span>
           </button>
         {/each}
       </div>
@@ -351,18 +416,28 @@
           <div class="hand-row">
             <span class="hand-cards">
               {#each group.cards as card (card.id)}
-                <img
-                  class="mini"
+                <button
+                  class="mini-btn"
+                  class:selling={selling.includes(card.id)}
                   class:flip={flipping.includes(card.id)}
-                  src={cardImg(card.kind)}
-                  alt={KIND_NAMES[card.kind]}
-                />
+                  disabled={busy || !myTurn}
+                  aria-pressed={selling.includes(card.id)}
+                  aria-label={`${KIND_NAMES[card.kind]} चुनें`}
+                  onclick={() => toggleSell(card)}
+                >
+                  <img class="mini" src={cardImg(card.kind)} alt="" />
+                </button>
               {/each}
             </span>
             <span class="hand-label">{KIND_NAMES[group.kind]} × {group.cards.length}</span>
-            <button disabled={busy || !myTurn} onclick={() => sellKind(group.kind)}>बेचें</button>
           </div>
         {/each}
+        {#if myTurn && selling.length > 0}
+          <div class="buybar">
+            <span>{selling.length} बेचने के लिए चुने</span>
+            <button disabled={busy} onclick={sellSelected}>बेचें</button>
+          </div>
+        {/if}
       </div>
 
       <div class="panel">
@@ -380,6 +455,7 @@
       </div>
     </section>
 
+    <div class="cols">
     {#if myTurn && !state.offer}
       <section class="panel">
         <h2>सौदा</h2>
@@ -405,6 +481,25 @@
       </section>
     {/if}
 
+      <section class="panel">
+        <h2>भाव</h2>
+        <div class="bhaav-grid">
+          {#each GOOD_ORDER as kind (kind)}
+            {@const tier = priceTier(state, kind)}
+            {@const price = priceOf(state, kind)}
+            <div class="bhaav-item">
+              <img src={cardImg(kind)} alt="" />
+              <div>
+                <strong>{KIND_NAMES[kind]}</strong>
+                <span class="bhaav-price" class:cheap={tier === 0} class:dear={tier === 1}>{price} सिक्के</span>
+                <span class="bhaav-tier" class:cheap={tier === 0} class:dear={tier === 1}>{tier === 0 ? 'भाव' : 'महँगा'}</span>
+              </div>
+            </div>
+          {/each}
+        </div>
+      </section>
+    </div>
+
     {#if state.finished}
       <section class="panel">
         <h2>खेल समाप्त</h2>
@@ -416,6 +511,12 @@
         {/each}
       </section>
     {/if}
+  {/if}
+  {#if roundBanner}
+    <div class="round-banner" role="status">
+      <strong>दौर {roundBanner.round}</strong>
+      <span>{roundBanner.name ? `${roundBanner.name} की चाल` : 'खेल शुरू'}</span>
+    </div>
   {/if}
 </main>
 
@@ -431,13 +532,16 @@
   .bar { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.9rem; padding: 0.5rem 0.8rem; background: var(--surface-soft); border-radius: var(--radius-sm); }
   .bar .mine { font-weight: 700; color: var(--bandhani); }
   .bazaar { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
-  .card { display: grid; gap: 0.15rem; justify-items: center; padding: 0.4rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); cursor: pointer; }
+  .card { display: grid; gap: 0.15rem; justify-items: center; padding: 0.4rem;
+          border: 1px solid var(--line); border-radius: var(--radius-sm);
+          background: var(--paper); color: var(--ink); cursor: pointer; }
   .card:disabled { opacity: 0.55; cursor: not-allowed; }
   .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
-  .card .name { font-size: 0.78rem; font-weight: 600; }
-  .card .price { font-size: 0.78rem; }
-  .card .price.cheap { color: #2f6b3f; font-weight: 700; }
-  .card .tier { font-size: 0.65rem; color: var(--ink); opacity: 0.65; }
+  .card .name { font-size: 0.92rem; font-weight: 600; }
+  .card .price { font-size: 0.9rem; font-weight: 700; }
+  .card .price.cheap, .card .tier.cheap { color: #146c2e; }
+  .card .price.dear,  .card .tier.dear  { color: #b3261e; }
+  .card .tier { font-size: 0.75rem; }
   .hand-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
   .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.5rem; }
   .chips { display: flex; gap: 0.3rem; flex-wrap: wrap; margin: 0.3rem 0; }
@@ -463,6 +567,36 @@
   .hand-cards { display: inline-flex; gap: 0.22rem; flex-wrap: wrap; perspective: 420px; }
   .mini { width: 2.05rem; height: 2.05rem; border-radius: 4px; object-fit: cover; border: 1px solid var(--line); }
   .mini.flip { animation: card-flip-in 820ms ease-in-out both; }
+  .mini-btn { padding: 0; border: 0; background: transparent; cursor: pointer; line-height: 0; }
+  .mini-btn.selling .mini { outline: 3px solid var(--bandhani); outline-offset: 1px; }
+  .bhaav-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  .bhaav-item { display: flex; gap: 0.45rem; align-items: center; padding: 0.45rem;
+                border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
+  .bhaav-item img { width: 2.6rem; height: 2.6rem; border-radius: 4px; object-fit: cover; }
+  .bhaav-item strong { display: block; font-size: 0.92rem; }
+  .bhaav-price { display: block; font-size: 1.02rem; font-weight: 700; }
+  .bhaav-tier { font-size: 0.75rem; }
+  .bhaav-price.cheap, .bhaav-tier.cheap { color: #146c2e; }
+  .bhaav-price.dear,  .bhaav-tier.dear  { color: #b3261e; }
+  .round-banner { position: fixed; left: 50%; top: 18%; z-index: 50; transform: translateX(-50%);
+                  display: grid; gap: 0.15rem; padding: 1rem 1.8rem; text-align: center;
+                  background: #133c6c; color: #fff; border-radius: var(--radius);
+                  box-shadow: var(--shadow-lg); pointer-events: none;
+                  animation: banner-in 260ms ease-out both; }
+  .round-banner strong { font-family: var(--font-display); font-size: 1.9rem; color: #ffdd84; }
+  .round-banner span { font-size: 0.95rem; }
+  @keyframes banner-in { from { opacity: 0; transform: translate(-50%, -0.5rem) scale(0.96); }
+                         to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+  .coin-stat { position: relative; }
+  .coin-fly { position: absolute; left: 0.1rem; top: -0.15rem; font-weight: 700; font-size: 0.9rem;
+              pointer-events: none; animation: coin-fly 1.1s ease-out both; }
+  .coin-fly.plus { color: #146c2e; }
+  .coin-fly.minus { color: #b3261e; }
+  @keyframes coin-fly {
+    0% { transform: translateY(0) scale(0.8); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translateY(-1.7rem) scale(1.1); opacity: 0; }
+  }
   .hand-label { font-size: 0.8rem; opacity: 0.8; }
   @keyframes card-flip-in {
     0% { transform: rotateY(96deg) scale(0.82); opacity: 0; }

@@ -109,8 +109,8 @@ Devanagari comes from `@fontsource/mukta` (body) and
 
 ## बाज़ार के नियम / Bazaar rules, briefly
 
-- **Setup:** 3 players → 12 coins and 3 pots each, bazaar of 8. 4 players → 9
-  coins and 2 pots each, bazaar of 10.
+- **Setup:** 3 players → 12 coins, 3 pots and 3 cards each, bazaar of 5.
+  4 players → 9 coins, 2 pots and 3 cards each, bazaar of 5.
 - **Prices:** each good has two prices, भाव and महँगा. Two or more of that good
   in the bazaar makes it cheap; one or fewer makes it dear.
 - **Buy:** any number of cards in one action, each at the price shown.

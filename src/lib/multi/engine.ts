@@ -83,10 +83,13 @@ export const CARD_COUNTS: Record<MultiKind, number> = {
 export const GOOD_ORDER: readonly Good[] = GOODS;
 
 /** Per player-count setup. */
-export const SETUP: Record<number, { coins: number; potsEach: number; capacity: number }> = {
-  2: { coins: 18, potsEach: 4, capacity: 8 },
-  3: { coins: 12, potsEach: 3, capacity: 8 },
-  4: { coins: 9, potsEach: 2, capacity: 10 }
+export const SETUP: Record<
+  number,
+  { coins: number; potsEach: number; capacity: number; handEach: number }
+> = {
+  2: { coins: 18, potsEach: 4, capacity: 5, handEach: 3 },
+  3: { coins: 12, potsEach: 3, capacity: 5, handEach: 3 },
+  4: { coins: 9, potsEach: 2, capacity: 5, handEach: 3 }
 };
 
 /** Threshold: this many copies in the bazaar (or more) makes a good cheap. */
@@ -378,6 +381,18 @@ export function createGame(
       }
     }
   }
+  // deal three goods to each player before the bazaar is laid out
+  for (const player of players) {
+    let dealt = 0;
+    for (let i = 0; i < deck.length && dealt < setup.handEach; i += 1) {
+      if (deck[i].kind !== 'ghee') {
+        player.hand.push(deck.splice(i, 1)[0]);
+        dealt += 1;
+        i -= 1;
+      }
+    }
+  }
+
   const bazaar = deck.splice(0, setup.capacity);
   const state: MultiState = {
     gameId,
