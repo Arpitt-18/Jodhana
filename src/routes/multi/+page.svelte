@@ -471,7 +471,7 @@
         {#if !me || me.hand.length === 0}<p class="wait">कोई कार्ड नहीं</p>{/if}
         <div class="hand-stacks">
           {#each handByKind() as group (group.kind)}
-            <div class="stack" class:ghee-stack={group.kind === 'ghee'}>
+            <div class="stack" class:ghee-stack={group.kind === 'ghee'} style={`--n:${group.cards.length}`}>
               <span class="stack-count">×{group.cards.length}</span>
               <div class="stack-cards">
                 {#each group.cards as card, i (card.id)}
@@ -705,13 +705,18 @@
   .stack { display: grid; justify-items: center; gap: 0.28rem; }
   .stack-count { font-size: 1.45rem; font-weight: 800; line-height: 1;
                  color: var(--indigo); letter-spacing: 0.01em; }
-  .stack-cards { position: relative; width: 7rem; height: 7rem; }
-  .stack-card { position: absolute; top: 0; left: calc(var(--i, 0) * 0.45rem);
+  .stack-cards { position: relative;
+                 width: calc(7rem + (var(--n, 1) - 1) * 1.15rem);
+                 height: calc(7rem + (var(--n, 1) - 1) * 0.45rem); }
+  .stack-card { position: absolute;
+                top: calc(var(--i, 0) * 0.45rem);
+                left: calc(var(--i, 0) * 1.15rem);
                 width: 7rem; height: 7rem; padding: 0; border: 1px solid var(--line);
                 border-radius: 6px; background: var(--surface); cursor: pointer;
-                transform: rotate(calc(var(--i, 0) * 3deg)) translateX(calc(var(--i, 0) * 0.12rem));
+                transform: rotate(calc((var(--i, 0) - (var(--n, 1) - 1) / 2) * 7deg));
+                transform-origin: 50% 85%;
                 line-height: 0;
-                box-shadow: 0 2px 6px rgb(30 63 102 / 18%); }
+                box-shadow: 0 3px 8px rgb(30 63 102 / 22%); }
   .stack-card img { display: block; width: 100%; height: 100%;
                     border-radius: 5px; object-fit: cover; }
   .stack-card.selling { outline: 3px solid var(--bandhani); outline-offset: 1px; }
@@ -725,7 +730,8 @@
     .bhaav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .hand-stacks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem 0.4rem; }
     .stack-cards, .stack-card { width: 5.2rem; height: 5.2rem; }
-    .stack-card { left: calc(var(--i, 0) * 0.38rem); }
+    .stack-cards { width: calc(5.2rem + (var(--n, 1) - 1) * 0.8rem); }
+    .stack-card { left: calc(var(--i, 0) * 0.8rem); top: calc(var(--i, 0) * 0.32rem); }
     .stack-count { font-size: 1rem; }
   }
   @media (max-width: 640px) {
@@ -733,7 +739,8 @@
     .bhaav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hand-stacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .stack-cards, .stack-card { width: 4.2rem; height: 4.2rem; }
-    .stack-card { left: calc(var(--i, 0) * 0.3rem); }
+    .stack-cards { width: calc(4.2rem + (var(--n, 1) - 1) * 0.62rem); }
+    .stack-card { left: calc(var(--i, 0) * 0.62rem); top: calc(var(--i, 0) * 0.26rem); }
     .stack-count { font-size: 0.92rem; }
     main { font-size: 0.95rem; }
   }
