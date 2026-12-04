@@ -10,10 +10,10 @@ Two games, one bazaar. Play in the browser with your friends.
 
 | मोड | खिलाड़ी | यह क्या है |
 | --- | --- | --- |
-| **जोधाणा क्लासिक** | 2 | क्लासिक व्यापारिक कार्ड खेल — माल खरीदो, बदलो, और प्रतिद्वंद्वी से पहले दो मुहरें जीतो |
+| **जोधाणा** | 2 | क्लासिक व्यापारिक कार्ड खेल — माल खरीदो, बदलो, और प्रतिद्वंद्वी से पहले दो मुहरें जीतो |
 | **जोधाणा बाज़ार** | 3–4 | खुला बाज़ार — सिक्के, बदलती कीमतें, और आपसी सौदे |
 
-**Jodhana Classic** is the two-player trading card game: a shared market of
+**Jodhana** is the two-player trading card game: a shared market of
 five cards, declining token ladders, and two seals to win the match.
 
 **Jodhana Bazaar** is the three-to-four player market game: everyone starts with
@@ -164,3 +164,5 @@ screen-reader label follows automatically.
 **Never rename the ids** (`diamond`, `gold`, `silver`, `cloth`, `spice`,
 `leather`, `ghee`) — those strings are the data model for both games. Change
 only the right-hand side.
+
+`game-bg.webp` — 512 × 512 tiling background used behind the game market.

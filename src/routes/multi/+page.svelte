@@ -46,6 +46,22 @@
   // artwork
   const coinImg = `${assetBase}/components/coin.webp`;
   const gheeImg = `${assetBase}/components/${artFile('ghee')}.webp`;
+  const cardImg = (kind: MultiKind) => `${assetBase}/components/${artFile(kind)}.webp`;
+
+  // flip newly arrived cards in
+  let seenHand: string[] = [];
+  let flipping = $state<string[]>([]);
+  $effect(() => {
+    const ids = me ? me.hand.map((card) => card.id) : [];
+    const added = ids.filter((id) => !seenHand.includes(id));
+    seenHand = ids;
+    if (added.length === 0) return;
+    flipping = [...flipping, ...added];
+    const timer = setTimeout(() => {
+      flipping = flipping.filter((id) => !added.includes(id));
+    }, 900);
+    return () => clearTimeout(timer);
+  });
 
   // bazaar selection
   let picked = $state<string[]>([]);
@@ -87,6 +103,12 @@
       const services = await initializeFirebase();
       uid = services.auth.currentUser?.uid ?? '';
       if (!uid) throw new Error('साइन-इन नहीं हो सका');
+      const presetName = $page.url.searchParams.get('name') ?? '';
+      if (presetName) displayName = presetName;
+      if ($page.url.searchParams.get('new') === '1' && presetName) {
+        await createRoom();
+        return;
+      }
       const requested = $page.url.searchParams.get('gameId') ?? '';
       if (requested && isRoomCode(normalizeRoomCode(requested))) {
         codeInput = normalizeRoomCode(requested);
@@ -229,6 +251,16 @@
     <section class="panel">
       <h2>कोड: <strong class="code">{gameId}</strong></h2>
       <p>तीन या चार खिलाड़ी चाहिए। कोड दोस्तों को भेजें।</p>
+      <aside class="rules-mini" aria-label="नियम">
+        <h2>नियम</h2>
+        <ul>
+          <li>एक चाल में एक काम — खरीदें, बेचें या सौदा करें।</li>
+          <li>बाज़ार में तीन या अधिक कार्ड → भाव, वरना महँगा।</li>
+          <li>बेचने की कीमत आपके कार्ड बाज़ार में जाने के बाद तय होती है।</li>
+          <li>सबसे कम कार्ड वाला खिलाड़ी पहले खेलेगा।</li>
+          <li>सिक्के + सबसे ज़्यादा बरनियाँ (5 अंक) = जीत।</li>
+        </ul>
+      </aside>
       <ul class="seats">
         {#each lobby.seats as seat}<li>{seat.name}</li>{/each}
       </ul>
@@ -306,7 +338,17 @@
         {#if !me || me.hand.length === 0}<p class="wait">कोई कार्ड नहीं</p>{/if}
         {#each handByKind() as group (group.kind)}
           <div class="hand-row">
-            <span>{KIND_NAMES[group.kind]} × {group.cards.length}</span>
+            <span class="hand-cards">
+              {#each group.cards as card (card.id)}
+                <img
+                  class="mini"
+                  class:flip={flipping.includes(card.id)}
+                  src={cardImg(card.kind)}
+                  alt={KIND_NAMES[card.kind]}
+                />
+              {/each}
+            </span>
+            <span class="hand-label">{KIND_NAMES[group.kind]} × {group.cards.length}</span>
             <button disabled={busy || !myTurn} onclick={() => sellKind(group.kind)}>बेचें</button>
           </div>
         {/each}
@@ -407,8 +449,20 @@
   .stat img { width: 1.45rem; height: 1.45rem; border-radius: 50%; object-fit: cover; }
   .stats { display: inline-flex; align-items: center; gap: 0.7rem; }
   .cards { font-size: 0.8rem; opacity: 0.75; }
+  .hand-cards { display: inline-flex; gap: 0.22rem; flex-wrap: wrap; perspective: 420px; }
+  .mini { width: 2.05rem; height: 2.05rem; border-radius: 4px; object-fit: cover; border: 1px solid var(--line); }
+  .mini.flip { animation: card-flip-in 820ms ease-in-out both; }
+  .hand-label { font-size: 0.8rem; opacity: 0.8; }
+  @keyframes card-flip-in {
+    0% { transform: rotateY(96deg) scale(0.82); opacity: 0; }
+    55% { transform: rotateY(0deg) scale(1.04); opacity: 1; }
+    100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+  }
   .mode-tag { font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 99rem;
               border: 1px solid var(--line); opacity: 0.8; }
+  .rules-mini { background: #133c6c; color: #fff; border-radius: var(--radius); padding: 0.7rem 0.9rem; margin: 0.7rem 0; }
+  .rules-mini h2 { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 1rem; color: #ffdd84; }
+  .rules-mini ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; font-size: 0.82rem; line-height: 1.45; }
   .end-mode { display: grid; gap: 0.2rem; font-size: 0.82rem; margin: 0.4rem 0; }
   .card.picked { outline: 3px solid var(--bandhani); background: #fff2f7; }
   .buybar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;

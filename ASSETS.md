@@ -32,3 +32,5 @@ direction. If you do the same, write down the prompt and date in this file, as
 the original author did, so the provenance of every asset is on the record.
 
 `coin.webp` — 512 × 512 coin icon used beside coin counts in Jodhana Bazaar.
+
+`game-bg.webp` — 512 × 512 tiling background used behind the game market.

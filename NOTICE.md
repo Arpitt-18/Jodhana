@@ -81,8 +81,10 @@ the same behaviour.
    "add computer opponent" controls are gone. The bot modules remain in the
    repository, unused.
 7. Two modes are now named in `MODE_NAMES` (`src/lib/config.ts`):
-   **जोधाणा क्लासिक** for two players and **जोधाणा बाज़ार** for three or four.
+   **जोधाणा** for two players and **जोधाणा बाज़ार** for three or four.
    The manifest, page titles and home screen use these names.
 
 Everything in this section was authored for this project and is released under
 the same GPL-3.0 licence.
+
+`game-bg.webp` — 512 × 512 tiling background used behind the game market.

@@ -8,7 +8,7 @@ export const GAME_TITLE = 'जोधाणा';
 
 /** दो मोड के नाम / the two modes */
 export const MODE_NAMES = {
-  classic: 'जोधाणा क्लासिक',
+  classic: 'जोधाणा',
   bazaar: 'जोधाणा बाज़ार'
 } as const;
 

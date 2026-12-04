@@ -2,7 +2,7 @@
   import '@fontsource/atkinson-hyperlegible/400.css';
   import '@fontsource/atkinson-hyperlegible/700.css';
   import '@fontsource/cormorant-garamond/700.css';
-  import { replaceState } from '$app/navigation';
+  import { replaceState, goto } from '$app/navigation';
   import { assets as assetBase } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { initializeFirebase } from '$lib/firebase';
@@ -119,6 +119,7 @@
   let animatedTokenAwardIds = new Set<string>();
   let activeExchangeTarget = $state<string | null>(null);
   let botThinking = $state(false);
+  let choosingMode = $state(false);
   let botDifficulty = $state<BotDifficulty>('apprentice');
   let scheduledBotTurnKey = '';
   let botTurnTimer: ReturnType<typeof setTimeout> | undefined;
@@ -141,6 +142,7 @@
   let suppressReturnClickId = $state<string | null>(null);
   const goods: Good[] = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'];
   const bonusSizes = ['3', '4', '5'] as const;
+  const gameBackground = `${assetBase}/components/game-bg.webp`;
   const componentImage = (kind: Good | 'ghee' | 'seal' | 'card-back') =>
     `${assetBase}/components/${artFile(kind)}.webp`;
   const opponentPlayer = () => lobby.players.find((player) => player.uid !== uid);
@@ -1359,7 +1361,11 @@
     aria-labelledby="title"
   >
     <p class="eyebrow">दो के लिए एक बाज़ार</p>
-    <h1 id="title">{shellOnly ? 'जोधाणा खेल में आपका स्वागत है' : 'बाज़ार में आएँ।'}</h1>
+    {#if shellOnly}
+      <img class="shell-art" src={componentImage('card-back')} alt="जोधाणा" />
+    {:else}
+      <h1 id="title">बाज़ार में आएँ।</h1>
+    {/if}
     <p class="lede">
       दुर्लभ माल इकट्ठा करें, बरनियों से बदलें, और प्रतिद्वंद्वी से पहले दो {SEAL.plural} कमाएँ।
     </p>
@@ -1377,10 +1383,6 @@
 
     {#if !lobby.gameId}
       <form class="join-card" onsubmit={(event) => event.preventDefault()}>
-        <div class="mode-picker">
-          <span class="mode active">{MODE_NAMES.classic} · 2 खिलाड़ी</span>
-          <a class="mode" href="multi">{MODE_NAMES.bazaar} · 3–4 खिलाड़ी</a>
-        </div>
         <label>
           आपका नाम
           <input maxlength="32" autocomplete="name" bind:value={displayName} />
@@ -1390,13 +1392,29 @@
             <button
               type="button"
               disabled={busy || !displayName.trim()}
-              onclick={() => connect('create')}
+              onclick={() => (choosingMode = true)}
             >
               नया खेल बनाएँ
             </button>
           </div>
           <span>पाँच अक्षरों का गेम कोड बनता है।</span>
         </div>
+        {#if choosingMode}
+          <div class="mode-choice">
+            <p>कौन-सा खेल?</p>
+            <button type="button" disabled={busy} onclick={() => connect('create')}>
+              {MODE_NAMES.classic} · 2 खिलाड़ी
+            </button>
+            <button
+              class="secondary"
+              type="button"
+              onclick={() => goto(`multi?new=1&name=${encodeURIComponent(displayName.trim())}`)}
+            >
+              {MODE_NAMES.bazaar} · 3–4 खिलाड़ी
+            </button>
+            <button class="ghost" type="button" onclick={() => (choosingMode = false)}>वापस</button>
+          </div>
+        {/if}
         <div class="join-room">
           <label>
             पाँच अक्षरों का गेम कोड
@@ -1443,6 +1461,16 @@
             </li>
           {/if}
         </ol>
+        <aside class="rules-mini" aria-label="नियम">
+          <h2>नियम</h2>
+          <ul>
+            <li>एक चाल में एक काम — लें, बदलें या बेचें।</li>
+            <li>सोना, चाँदी, छित्तर — कम से कम दो एक साथ बेचें।</li>
+            <li>तीन या अधिक बेचे तो बोनस सिक्का मिलेगा।</li>
+            <li>हाथ में सात से ज़्यादा माल कार्ड नहीं।</li>
+            <li>दो मुहरें जीतने वाला मैच जीतेगा।</li>
+          </ul>
+        </aside>
         <button type="button" disabled={busy || status === 'offline'} onclick={toggleReady}>
           {lobby.players.find((player) => player.uid === uid)?.ready ? 'तैयार नहीं' : 'व्यापार के लिए तैयार'}
         </button>
@@ -1500,7 +1528,7 @@
           class="market-zone"
           class:draw-pending={Boolean(pendingDraw)}
           aria-labelledby="market-heading"
-          style={`--zone-art: url("${componentImage('card-back')}")`}
+          style={`--zone-art: url("${gameBackground}")`}
         >
           <h2 id="market-heading">बाज़ार</h2>
           <div class="cards market">
@@ -1717,7 +1745,7 @@
         <section
           class="hand-zone"
           aria-labelledby="hand-heading"
-          style={`--zone-art: url("${componentImage('card-back')}")`}
+          style={`--zone-art: url("${gameBackground}")`}
         >
           <h2 id="hand-heading">आपका हाथ</h2>
           <div
@@ -2823,7 +2851,7 @@
     border-radius: 0.8rem;
     background:
       linear-gradient(rgb(255 250 238 / 88%), rgb(255 250 238 / 88%)),
-      var(--zone-art) center / min(55%, 24rem) auto no-repeat;
+      var(--zone-art) center / 10rem auto repeat;
   }
   .market-zone { grid-area: market; }
   .hand-zone { grid-area: hand; }
@@ -4192,6 +4220,14 @@
       transform: translateY(-50%);
     }
   }
+  .shell-art { width: min(16rem, 62vw); height: auto; border-radius: 1rem; box-shadow: var(--shadow-lg); }
+  .mode-choice { display: grid; gap: 0.5rem; margin: 0.7rem 0; padding: 0.8rem;
+                 border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); }
+  .mode-choice p { margin: 0; font-size: 0.85rem; opacity: 0.8; }
+  .ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .rules-mini { background: #133c6c; color: #fff; border-radius: var(--radius); padding: 0.7rem 0.9rem; margin: 0.8rem 0; }
+  .rules-mini h2 { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 1rem; color: #ffdd84; }
+  .rules-mini ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; font-size: 0.82rem; line-height: 1.45; }
   .mode-picker { display: flex; gap: 0.4rem; justify-content: center; margin-bottom: 0.6rem; }
   .mode { padding: 0.35rem 0.8rem; border-radius: 99rem; border: 1px solid var(--line);
           font-size: 0.82rem; text-decoration: none; color: var(--ink); background: var(--paper); }
