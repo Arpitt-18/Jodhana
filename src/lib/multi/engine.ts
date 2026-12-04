@@ -86,7 +86,7 @@ export const SETUP: Record<
   number,
   { coins: number; initial: number; refillTo: number; cap: number; handEach: number }
 > = {
-  2: { coins: 36, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
+  2: { coins: 26, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
   3: { coins: 24, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
   4: { coins: 18, initial: 5, refillTo: 8, cap: 10, handEach: 2 }
 };

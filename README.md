@@ -109,16 +109,16 @@ Devanagari comes from `@fontsource/mukta` (body) and
 
 ## बाज़ार के नियम / Bazaar rules, briefly
 
-- **Setup:** 3 players → 24 coins and 2 cards each. 4 players → 18 coins and
-  2 cards each. Bazaar opens with 5 cards.
+- **Setup:** 2 players → 26 coins each. 3 players → 24. 4 players → 18. Everyone
+  gets 2 cards, and the bazaar opens with 5.
 - **Prices:** each good has two prices, भाव and महँगा. Three copies in the
   bazaar make a good cheap; fewer make it dear.
 - **Buy:** any number of cards in one action, each at the price shown.
 - **Sell:** into the bazaar, at the price shown *before* your cards land, minus
   the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 1, छित्तर 2.
-- **Ghee:** a free barter card. You take one at a time, but you may hold several
-  and spend them together - one pot buys one card from the bazaar. It cannot be
-  sold, and it never passes to another player.
+- **Ghee:** a free barter card. You take one at a time, but you may hold several.
+  Tap the ghee mark on any bazaar card to spend one pot and take that card. It
+  cannot be sold, and it never passes to another player.
 - **Trade:** offer another player cards for a kind you want; they accept or
   decline.
 - **Round:** everyone acts once. Then the whole bazaar goes back into the deck,

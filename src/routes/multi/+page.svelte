@@ -48,6 +48,7 @@
   const coinImg = `${assetBase}/components/coin.webp`;
   const gheeImg = `${assetBase}/components/${artFile('ghee')}.webp`;
   const cardImg = (kind: MultiKind) => `${assetBase}/components/${artFile(kind)}.webp`;
+  const sealImg = `${assetBase}/components/seal.webp`;
 
   // flip newly arrived cards in
   let seenHand: string[] = [];
@@ -68,36 +69,15 @@
   let selling = $state<string[]>([]);
 
   // ghee barter: one pot, market only
-  let barterMode = $state(false);
-  let barterPicks = $state<string[]>([]);
   const gheeCount = $derived((me?.hand ?? []).filter((card) => card.kind === 'ghee').length);
   const holdsGhee = $derived(gheeCount > 0);
 
-  function toggleBarterPick(cardId: string) {
-    if (barterPicks.includes(cardId)) {
-      barterPicks = barterPicks.filter((id) => id !== cardId);
-      return;
-    }
-    if (barterPicks.length >= gheeCount) return;   // one ghee per card
-    barterPicks = [...barterPicks, cardId];
-  }
-
-  async function sendBarter() {
-    if (busy || !myTurn || barterPicks.length === 0) return;
+  /** One tap: spend a ghee on that card, right now. */
+  async function barterOne(cardId: string) {
+    if (busy || !myTurn || !holdsGhee) return;
     busy = true;
-    await repository!.append('multi/bartered', { cardIds: [...barterPicks] });
-    barterPicks = [];
-    barterMode = false;
+    await repository!.append('multi/bartered', { cardIds: [cardId] });
     busy = false;
-  }
-
-  function onCardClick(card: MultiCard) {
-    if (barterMode && holdsGhee && myTurn) {
-      if (card.kind === 'ghee') return;
-      toggleBarterPick(card.id);
-      return;
-    }
-    togglePick(card.id);
   }
 
   // round banner + coin delta
@@ -105,6 +85,7 @@
   let coinDelta = $state<{ value: number; key: number } | null>(null);
   let saleNotice = $state<{ net: number; fee: number; key: number } | null>(null);
   let lastSoldKind = $state<MultiKind | null>(null);
+  let sellingOut = $state<string[]>([]);
   let lastRound = 0;
   let lastCoins: number | null = null;
 
@@ -122,7 +103,7 @@
   const me = $derived(state?.players.find((p) => p.uid === uid) ?? null);
   const others = $derived(state?.players.filter((p) => p.uid !== uid) ?? []);
   const myOffer = $derived(state?.offer && state.offer.toUid === uid ? state.offer : null);
-  const seatsNeeded = $derived((lobby?.seats.length ?? 0) < 3);
+  const seatsNeeded = $derived((lobby?.seats.length ?? 0) < 2);
   const pickTotal = $derived(
     state
       ? picked.reduce((sum, id) => {
@@ -288,7 +269,10 @@
     if (!kind) return;
     busy = true;
     lastSoldKind = kind;
+    sellingOut = [...selling];
+    await new Promise((resolve) => setTimeout(resolve, 320));
     await repository!.append('multi/sold', { kind, cardIds: [...selling] });
+    sellingOut = [];
     selling = [];
     busy = false;
   }
@@ -357,7 +341,7 @@
   {:else if !state}
     <section class="panel">
       <h2>कोड: <strong class="code">{gameId}</strong></h2>
-      <p>तीन या चार खिलाड़ी चाहिए। कोड दोस्तों को भेजें।</p>
+      <p>दो से चार खिलाड़ी खेल सकते हैं। कोड दोस्तों को भेजें।</p>
       <aside class="rules-mini" aria-label="नियम">
         <h2>नियम</h2>
         <ul>
@@ -373,7 +357,7 @@
       </ul>
       {#if lobby.hostUid === uid}
         <button disabled={busy || seatsNeeded} onclick={startGame}>
-          {seatsNeeded ? `अभी ${lobby.seats.length}/3 खिलाड़ी` : 'खेल शुरू करें'}
+          {seatsNeeded ? `अभी ${lobby.seats.length} खिलाड़ी · कम से कम 2 चाहिए` : 'खेल शुरू करें'}
         </button>
       {:else}
         <p class="wait">मेज़बान के शुरू करने की प्रतीक्षा…</p>
@@ -383,9 +367,14 @@
     {#if state.finished}
       <section class="panel finish">
         <h2>खेल समाप्त</h2>
-        <p class="wait">
-          {state.maxRounds} दौर पूरे हुए
-        </p>
+        <div class="honour">
+          <img src={sealImg} alt="" aria-hidden="true" />
+          <p>
+            <strong>{state.players.find((player) => player.uid === state.winnerUid)?.name ?? ''}</strong>
+            को राव जोधा ने मुहर जोधा री से सम्मानित किया
+          </p>
+        </div>
+        <p class="wait">{state.maxRounds} दौर पूरे हुए</p>
         {#each [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid)) as player (player.uid)}
           <div class="hand-row" class:winner={state.winnerUid === player.uid}>
             <span>
@@ -438,17 +427,30 @@
 
     <section class="panel">
       <h2>बाज़ार</h2>
+      <div class="gaddi" aria-hidden="true"></div>
+      {#key state.round}
       <div class="bazaar">
-        {#each state.bazaar as card (card.id)}
+        {#each state.bazaar as card, i (card.id)}
           <button
             class="card"
-            class:picked={picked.includes(card.id) || barterPicks.includes(card.id)}
+            class:picked={picked.includes(card.id)}
+            style={`--i:${i}`}
             disabled={busy || !myTurn}
             aria-pressed={picked.includes(card.id)}
-            onclick={() => onCardClick(card)}
+            onclick={() => togglePick(card.id)}
           >
             <img src={`${assetBase}/components/${artFile(card.kind)}.webp`} alt="" />
             <span class="name">{KIND_NAMES[card.kind]}</span>
+            {#if myTurn && holdsGhee && card.kind !== 'ghee'}
+              <span
+                class="ghee-tap"
+                role="button"
+                tabindex="0"
+                title="घी से लें"
+                onclick={(event) => { event.stopPropagation(); void barterOne(card.id); }}
+                onkeydown={(event) => { if (event.key === 'Enter') { event.stopPropagation(); void barterOne(card.id); } }}
+              >घी</span>
+            {/if}
             {#if card.kind === 'ghee'}
               <span class="pair">बिना दाम</span>
             {:else}
@@ -461,17 +463,9 @@
           </button>
         {/each}
       </div>
+      {/key}
       {#if myTurn && holdsGhee}
-        <div class="buybar">
-          {#if barterMode}
-            <span>{barterPicks.length} / {gheeCount} घी चुने · कार्ड चुनें</span>
-            <button disabled={busy || barterPicks.length === 0} onclick={sendBarter}>घी से लें</button>
-            <button class="ghost" onclick={() => { barterMode = false; barterPicks = []; }}>रद्द</button>
-          {:else}
-            <span>{gheeCount} घी · हर घी पर एक कार्ड</span>
-            <button class="secondary" onclick={() => (barterMode = true)}>घी से बदलें</button>
-          {/if}
-        </div>
+        <p class="hint">{gheeCount} घी · कार्ड पर घी का निशान दबाएँ, वह कार्ड मिल जाएगा</p>
       {/if}
       {#if myTurn}
         <div class="buybar">
@@ -494,6 +488,7 @@
                 <button
                   class="mini-btn"
                   class:selling={selling.includes(card.id)}
+                  class:selling-out={sellingOut.includes(card.id)}
                   class:flip={flipping.includes(card.id)}
                   disabled={busy || !myTurn}
                   aria-pressed={selling.includes(card.id)}
@@ -600,6 +595,33 @@
   .card:disabled { opacity: 0.55; cursor: not-allowed; }
   .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
   .card .name { font-size: 0.95rem; font-weight: 600; margin-top: 0.15rem; }
+  .gaddi { height: 0.85rem; margin: 0 0 0.5rem; border-radius: 99rem;
+           background:
+             repeating-linear-gradient(90deg, #b3261e 0 6px, #8d1c16 6px 12px),
+             #8d1c16;
+           opacity: 0.75; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
+           animation: gaddi-roll 520ms ease-out both; }
+  @keyframes gaddi-roll {
+    from { transform: scaleX(0.2); opacity: 0; }
+    to { transform: scaleX(1); opacity: 0.75; }
+  }
+  .bazaar .card { animation: deal-in 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+                  animation-delay: calc(var(--i, 0) * 45ms); }
+  @keyframes deal-in {
+    from { opacity: 0; transform: translateY(-0.9rem) rotate(-4deg) scale(0.9); }
+    to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+  }
+  .ghee-tap { position: absolute; top: 0.25rem; inset-inline-end: 0.25rem;
+              padding: 0.05rem 0.4rem; border-radius: 99rem;
+              background: #ffdd84; color: #4a3000; font-size: 0.68rem; font-weight: 700;
+              border: 1px solid #b98a1e; cursor: pointer; }
+  .ghee-tap:hover { background: #ffe9a8; }
+  .mini-btn.selling-out { animation: sell-out 320ms ease-in both; }
+  @keyframes sell-out {
+    from { transform: translateY(0) scale(1); opacity: 1; }
+    to { transform: translateY(1.4rem) scale(0.7); opacity: 0; }
+  }
+  .card { position: relative; }
   .card .pair { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.82rem; font-weight: 700; }
   .card .pair .cheap { color: #146c2e; }
   .card .pair .dear { color: #b3261e; }
@@ -627,6 +649,18 @@
   .wait, .hint { font-size: 0.8rem; opacity: 0.7; margin: 0.2rem 0; }
   .offer { border-color: var(--bandhani); }
   .finish { border-color: var(--brass); }
+  .honour { display: flex; align-items: center; gap: 0.9rem; margin: 0.6rem 0 0.9rem;
+            padding: 0.8rem 1rem; border-radius: var(--radius);
+            background: linear-gradient(180deg, #fff8e4, #fdf0cf);
+            border: 1px solid var(--brass); }
+  .honour img { width: 4.2rem; height: 4.2rem; object-fit: contain; flex: 0 0 auto;
+                animation: seal-in 620ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  .honour p { margin: 0; font-size: 1rem; line-height: 1.5; }
+  @keyframes seal-in {
+    from { transform: scale(0.4) rotate(-18deg); opacity: 0; }
+    60% { transform: scale(1.08) rotate(4deg); opacity: 1; }
+    to { transform: scale(1) rotate(0); opacity: 1; }
+  }
   .finish h2 { font-size: 1.5rem; }
   .hand-row.winner { background: #fff6d9; border-radius: var(--radius-sm); padding-inline: 0.4rem; }
   .score-detail { display: inline-flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.85rem; }
