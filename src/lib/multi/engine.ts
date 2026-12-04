@@ -23,7 +23,7 @@ export interface MultiPlayer {
   uid: string;
   name: string;
   coins: number;
-  pots: number;
+
   hand: MultiCard[];
 }
 
@@ -32,10 +32,8 @@ export interface TradeOffer {
   fromUid: string;
   toUid: string;
   giveCards: string[];
-  givePots: number;
   /** the kind you want - hands are hidden, so you name a good, not a card */
   wantKind: MultiKind;
-  wantPots: number;
 }
 
 /** The game always ends after a fixed number of rounds. */
@@ -62,15 +60,15 @@ export interface MultiState {
 
 /** भाव (cheap) and महँगा (dear) price for each good. */
 export const PRICES: Record<MultiKind, [number, number]> = {
-  leather: [2, 6],    // नमकीन
-  cloth: [4, 10],     // बंधेज
-  spice: [4, 10],     // मिर्ची
-  gold: [8, 14],      // चाँदी
-  diamond: [10, 16],  // सोना
-  silver: [8, 18]     // छित्तर
+  leather: [3, 6],    // नमकीन
+  cloth: [6, 10],     // बंधेज
+  spice: [6, 10],     // मिर्ची
+  gold: [10, 14],     // चाँदी
+  diamond: [12, 16],  // सोना
+  silver: [10, 18]    // छित्तर
 };
 
-/** Deck composition: 43 goods + 9 pots. */
+/** Deck composition: 43 goods + 9 ghee. */
 export const CARD_COUNTS: Record<MultiKind, number> = {
   leather: 10,
   cloth: 8,
@@ -86,19 +84,32 @@ export const GOOD_ORDER: readonly Good[] = GOODS;
 /** Per player-count setup. */
 export const SETUP: Record<
   number,
-  { coins: number; potsEach: number; initial: number; refillTo: number; cap: number; handEach: number }
+  { coins: number; initial: number; refillTo: number; cap: number; handEach: number }
 > = {
-  2: { coins: 36, potsEach: 4, initial: 5, refillTo: 10, cap: 10, handEach: 2 },
-  3: { coins: 24, potsEach: 3, initial: 5, refillTo: 10, cap: 10, handEach: 2 },
-  4: { coins: 18, potsEach: 2, initial: 5, refillTo: 10, cap: 10, handEach: 2 }
+  2: { coins: 36, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
+  3: { coins: 24, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
+  4: { coins: 18, initial: 5, refillTo: 8, cap: 10, handEach: 2 }
 };
 
-/** Four copies in the bazaar make a good cheap. */
+/**
+ * The dalal's cut, scaled to what the good is worth. Namkeen moves through the
+ * open market, so it needs no broker at all.
+ */
+export const DALAL_FEE: Record<MultiKind, number> = {
+  leather: 0,   // नमकीन
+  cloth: 1,     // बंधेज
+  spice: 1,     // मिर्ची
+  gold: 1,      // चाँदी
+  diamond: 1,   // सोना
+  silver: 2,    // छित्तर
+  ghee: 0
+};
+
+/** Three copies in the bazaar make a good cheap. */
 export function cheapThreshold(_kind: MultiKind): number {
-  return 4;
+  return 3;
 }
 
-export const POT_BONUS = 10;
 
 // ---------------------------------------------------------------- determinism
 function mulberry32(seed: number) {
@@ -137,6 +148,9 @@ function buildDeck(gameId: string): MultiCard[] {
 // ------------------------------------------------------------------- helpers
 export const isGood = (kind: MultiKind): kind is Good => kind !== 'ghee';
 
+/** A player may hold only one ghee at a time. */
+export const MAX_GHEE = 1;
+
 export function countInBazaar(state: MultiState, kind: MultiKind): number {
   return state.bazaar.filter((card) => card.kind === kind).length;
 }
@@ -165,13 +179,6 @@ export function currentUid(state: MultiState): string | null {
   return state.turnOrder[state.turnIndex] ?? null;
 }
 
-export function potMajorityUid(state: MultiState): string | null {
-  const sorted = [...state.players].sort((a, b) => b.pots - a.pots);
-  if (sorted.length < 2) return null;
-  if (sorted[0].pots === sorted[1].pots) return null;
-  return sorted[0].uid;
-}
-
 /** What the goods still in hand are worth at today's prices. */
 export function handValue(state: MultiState, uid: string): number {
   const player = playerOf(state, uid);
@@ -183,11 +190,7 @@ export function handValue(state: MultiState, uid: string): number {
 export function scoreOf(state: MultiState, uid: string): number {
   const player = playerOf(state, uid);
   if (!player) return 0;
-  return (
-    player.coins +
-    handValue(state, uid) +
-    (potMajorityUid(state) === uid ? POT_BONUS : 0)
-  );
+  return player.coins + handValue(state, uid);
 }
 
 /** Turn order for a round: fewest goods cards first, then fewest coins. */
@@ -210,10 +213,14 @@ function finish(state: MultiState): void {
 }
 
 function refillBazaar(state: MultiState): void {
-  while (state.bazaar.length < state.refillTo && state.deck.length > 0) {
-    state.bazaar.push(state.deck.shift()!);
+  // the whole bazaar goes back into the deck, gets shuffled, and 8 come out
+  state.deck.push(...state.bazaar);
+  state.bazaar = [];
+  for (let i = state.deck.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [state.deck[i], state.deck[j]] = [state.deck[j], state.deck[i]];
   }
-
+  state.bazaar = state.deck.splice(0, state.refillTo);
 }
 
 function advanceTurn(state: MultiState): void {
@@ -240,6 +247,9 @@ export function canBuy(state: MultiState, uid: string, cardIds: string[]): boole
   if (!player) return false;
   const cards = cardIds.map((id) => state.bazaar.find((entry) => entry.id === id));
   if (cards.some((card) => !card)) return false;
+  const gheeTaken = cards.filter((card) => card!.kind === 'ghee').length;
+  const gheeHeld = player.hand.filter((card) => card.kind === 'ghee').length;
+  if (gheeHeld + gheeTaken > MAX_GHEE) return false;
   // every card is priced as it stands *before* the purchase
   const total = cards.reduce((sum, card) => sum + priceOf(state, card!.kind), 0);
   return player.coins >= total;
@@ -270,6 +280,26 @@ export function canSell(state: MultiState, uid: string, kind: MultiKind, cardIds
   return cardIds.every((id) => owned.has(id));
 }
 
+/** Spend your ghee on the market: give the pot back, take any one card. */
+export function barterGhee(state: MultiState, uid: string, cardId: string): MultiState {
+  if (currentUid(state) !== uid) return state;
+  const player = playerOf(state, uid);
+  if (!player) return state;
+  const ghee = player.hand.find((card) => card.kind === 'ghee');
+  const target = state.bazaar.find((card) => card.id === cardId);
+  if (!ghee || !target || target.kind === 'ghee') return state;
+
+  const next = clone(state);
+  const me = playerOf(next, uid)!;
+  me.hand = me.hand.filter((card) => card.id !== ghee.id);
+  me.hand.push(target);
+  next.bazaar = next.bazaar.filter((card) => card.id !== cardId);
+  next.bazaar.push(ghee);
+  next.log.push(`${me.name} ने घी से ${target.kind} लिया`);
+  advanceTurn(next);
+  return next;
+}
+
 export function sell(
   state: MultiState,
   uid: string,
@@ -281,13 +311,18 @@ export function sell(
   const player = playerOf(next, uid)!;
   const sold = player.hand.filter((card) => cardIds.includes(card.id));
   player.hand = player.hand.filter((card) => !cardIds.includes(card.id));
-  // price is read *after* your cards land: your own sale cannot make you money
-  next.bazaar.push(...sold);
+  // price is read before the cards land
   const unit = priceOf(next, kind);
-  // every card pays the post-sale unit price
-  const received = Math.max(1, unit * sold.length);
+  next.bazaar.push(...sold);
+  // namkeen is sold in the open market, no broker needed
+  const fee = DALAL_FEE[kind] ?? 0;
+  const received = Math.max(1, unit * sold.length - fee);
   player.coins += received;
-  next.log.push(`${player.name} ने ${sold.length} ${kind} बेचे · ${received} सिक्के`);
+  next.log.push(
+    fee > 0
+      ? `${player.name} ने ${sold.length} ${kind} बेचे · ${unit * sold.length} में से ${fee} दलाल का हिस्सा · ${received} सिक्के`
+      : `${player.name} ने ${sold.length} ${kind} बेचे · ${received} सिक्के`
+  );
   advanceTurn(next);
   return next;
 }
@@ -301,26 +336,23 @@ export function offerTrade(
   uid: string,
   toUid: string,
   giveCards: string[],
-  givePots: number,
-  wantKind: MultiKind,
-  wantPots: number
+  wantKind: MultiKind
 ): MultiState {
   if (!canOffer(state, uid)) return state;
   const from = playerOf(state, uid);
   const to = playerOf(state, toUid);
   if (!from || !to || uid === toUid) return state;
-  const owns = new Set(from.hand.map((card) => card.id));
-  if (!giveCards.every((id) => owns.has(id))) return state;
-  if (from.pots < givePots || to.pots < wantPots) return state;
+  const owned = from.hand.filter((card) => giveCards.includes(card.id));
+  if (owned.length !== giveCards.length) return state;
+  // ghee is bartered with the market only, never handed to another player
+  if (owned.some((card) => card.kind === 'ghee')) return state;
   const next = clone(state);
   next.offer = {
     id: `offer-${next.round}-${next.turnIndex}-${uid}`,
     fromUid: uid,
     toUid,
     giveCards,
-    givePots,
-    wantKind,
-    wantPots
+    wantKind
   };
   next.log.push(`${from.name} ने ${to.name} को सौदा भेजा`);
   return next;
@@ -343,10 +375,6 @@ export function acceptTrade(state: MultiState, uid: string): MultiState {
   to.hand = to.hand.filter((card) => card.id !== received[0].id);
   from.hand.push(...received);
   to.hand.push(...given);
-  from.pots -= offer.givePots;
-  to.pots += offer.givePots;
-  to.pots -= offer.wantPots;
-  from.pots += offer.wantPots;
   next.offer = null;
   next.log.push(`${from.name} और ${to.name} का सौदा पूरा हुआ`);
   advanceTurn(next);
@@ -374,21 +402,9 @@ export function createGame(
     uid: seat.uid,
     name: seat.name,
     coins: setup.coins,
-    pots: 0,
+
     hand: []
   }));
-  // deal pots
-  for (const player of players) {
-    let taken = 0;
-    for (let i = 0; i < deck.length && taken < setup.potsEach; i += 1) {
-      if (deck[i].kind === 'ghee') {
-        deck.splice(i, 1);
-        player.pots += 1;
-        taken += 1;
-        i -= 1;
-      }
-    }
-  }
   // deal three goods to each player before the bazaar is laid out
   for (const player of players) {
     let dealt = 0;
@@ -491,6 +507,11 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
         state = buy(state, event.actorUid, ids);
         break;
       }
+      case 'multi/bartered':
+        if (state) {
+          state = barterGhee(state, event.actorUid, String(event.payload.cardId));
+        }
+        break;
       case 'multi/sold':
         if (state) {
           state = sell(

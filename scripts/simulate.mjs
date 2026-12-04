@@ -62,7 +62,7 @@ function step(state, uid, stats) {
 
   // 2. buy the best margin you can afford
   const affordable = state.bazaar.filter(
-    (card) => E.priceOf(state, card.kind) <= me.coins
+    (card) => card.kind !== 'ghee' && E.priceOf(state, card.kind) <= me.coins
   );
   if (affordable.length > 0) {
     const best = affordable

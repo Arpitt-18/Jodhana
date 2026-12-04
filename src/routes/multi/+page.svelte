@@ -12,8 +12,9 @@
     priceOf,
     priceTier,
     scoreOf,
-    potMajorityUid,
     handValue,
+    PRICES,
+    DALAL_FEE,
     GOOD_ORDER,
     type MultiCard,
     type MultiKind,
@@ -66,9 +67,31 @@
   // sell selection
   let selling = $state<string[]>([]);
 
+  // ghee barter: one pot, market only
+  let barterMode = $state(false);
+  const holdsGhee = $derived((me?.hand ?? []).some((card) => card.kind === 'ghee'));
+
+  async function barterCard(cardId: string) {
+    if (busy || !myTurn) return;
+    busy = true;
+    await repository!.append('multi/bartered', { cardId });
+    barterMode = false;
+    busy = false;
+  }
+
+  function onCardClick(card: MultiCard) {
+    if (barterMode && holdsGhee && myTurn) {
+      void barterCard(card.id);
+      return;
+    }
+    togglePick(card.id);
+  }
+
   // round banner + coin delta
   let roundBanner = $state<{ round: number; name: string } | null>(null);
   let coinDelta = $state<{ value: number; key: number } | null>(null);
+  let saleNotice = $state<{ net: number; fee: number; key: number } | null>(null);
+  let lastSoldKind = $state<MultiKind | null>(null);
   let lastRound = 0;
   let lastCoins: number | null = null;
 
@@ -79,7 +102,6 @@
   // trade form
   let tradeTo = $state('');
   let tradeGive = $state<string[]>([]);
-  let tradePots = $state(0);
   let tradeWant = $state<MultiKind>('diamond');
 
   const state = $derived(lobby?.state ?? null);
@@ -125,6 +147,13 @@
     if (lastCoins !== null && coins !== lastCoins) {
       const diff = coins - lastCoins;
       coinDelta = { value: diff, key: Date.now() };
+      if (diff > 0) {
+        const fee = lastSoldKind ? (DALAL_FEE[lastSoldKind] ?? 0) : 0;
+        if (fee > 0) {
+          saleNotice = { net: diff, fee, key: Date.now() };
+          setTimeout(() => { saleNotice = null; }, 1800);
+        }
+      }
       setTimeout(() => { coinDelta = null; }, 1100);
     }
     lastCoins = coins;
@@ -245,6 +274,7 @@
     const kind = me?.hand.find((entry) => entry.id === selling[0])?.kind;
     if (!kind) return;
     busy = true;
+    lastSoldKind = kind;
     await repository!.append('multi/sold', { kind, cardIds: [...selling] });
     selling = [];
     busy = false;
@@ -265,11 +295,10 @@
     await repository!.append('multi/offered', {
       toUid: tradeTo,
       giveCards: tradeGive,
-      givePots: tradePots,
+
       wantKind: tradeWant,
-      wantPots: 0
     });
-    tradeGive = []; tradePots = 0; tradeTo = '';
+    tradeGive = []; tradeTo = '';
     busy = false;
   }
 
@@ -320,9 +349,9 @@
         <h2>नियम</h2>
         <ul>
           <li><img src={coinImg} alt="" /><span>सिक्के + माल = अंक</span></li>
-          <li><img src={cardImg('diamond')} alt="" /><span>4+ कार्ड = भाव</span></li>
+          <li><img src={cardImg('diamond')} alt="" /><span>3+ कार्ड = भाव</span></li>
           <li><img src={cardImg('leather')} alt="" /><span>एक चाल, एक काम</span></li>
-          <li><img src={gheeImg} alt="" /><span>बरनी बहुमत +10</span></li>
+          <li><img src={gheeImg} alt="" /><span>घी = एक कार्ड</span></li>
           <li><img src={cardImg('card-back')} alt="" /><span>12 दौर, फिर अंक</span></li>
         </ul>
       </aside>
@@ -347,13 +376,12 @@
         {#each [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid)) as player (player.uid)}
           <div class="hand-row" class:winner={state.winnerUid === player.uid}>
             <span>
-              {player.name}{potMajorityUid(state) === player.uid ? ' · बरनी बहुमत' : ''}
+              {player.name}
               {#if state.winnerUid === player.uid}<strong> · विजेता</strong>{/if}
             </span>
             <strong class="score-detail">
               <span class="stat"><img src={coinImg} alt="सिक्के" />{player.coins}</span>
               <span class="plus">+ {handValue(state, player.uid)} माल</span>
-              {#if potMajorityUid(state) === player.uid}<span class="plus">+ 5 बरनी</span>{/if}
               <span class="total">= {scoreOf(state, player.uid)}</span>
             </strong>
           </div>
@@ -364,6 +392,11 @@
       <span>दौर {state.round}</span>
       <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '-'} की चाल`}</span>
       {#if me}
+        {#if saleNotice}
+          {#key saleNotice.key}
+            <span class="dalal-note">+{saleNotice.net} · दलाल -{saleNotice.fee}</span>
+          {/key}
+        {/if}
         <span class="stat coin-stat">
           <img src={coinImg} alt="सिक्के" />{me.coins}
           {#if coinDelta}
@@ -374,7 +407,6 @@
             {/key}
           {/if}
         </span>
-        <span class="stat"><img src={gheeImg} alt="बरनियाँ" />{me.pots}</span>
       {/if}
       <span class="mode-tag">{state.maxRounds} दौर</span>
     </section>
@@ -382,8 +414,8 @@
     {#if myOffer}
       <section class="panel offer">
         <h3>सौदे का प्रस्ताव</h3>
-        <p>{state.players.find((p) => p.uid === myOffer.fromUid)?.name} चाहते हैं आपका <strong>{KIND_NAMES[myOffer.wantKind]}</strong>{myOffer.wantPots ? ` + ${myOffer.wantPots} बरनियाँ` : ''}।</p>
-        <p>बदले में: {myOffer.giveCards.length} कार्ड{myOffer.givePots ? ` + ${myOffer.givePots} बरनियाँ` : ''}</p>
+        <p>{state.players.find((p) => p.uid === myOffer.fromUid)?.name} चाहते हैं आपका <strong>{KIND_NAMES[myOffer.wantKind]}</strong>।</p>
+        <p>बदले में: {myOffer.giveCards.length} कार्ड</p>
         <div class="row">
           <button disabled={busy} onclick={acceptOffer}>स्वीकार</button>
           <button class="secondary" disabled={busy} onclick={declineOffer}>ठुकराएँ</button>
@@ -400,13 +432,30 @@
             class:picked={picked.includes(card.id)}
             disabled={busy || !myTurn}
             aria-pressed={picked.includes(card.id)}
-            onclick={() => togglePick(card.id)}
+            onclick={() => onCardClick(card)}
           >
             <img src={`${assetBase}/components/${artFile(card.kind)}.webp`} alt="" />
             <span class="name">{KIND_NAMES[card.kind]}</span>
+            {#if card.kind === 'ghee'}
+              <span class="pair">बिना दाम</span>
+            {:else}
+              <span class="pair">
+                <span class="cheap">{PRICES[card.kind][0]}</span>
+                <span class="slash">/</span>
+                <span class="dear">{PRICES[card.kind][1]}</span>
+              </span>
+            {/if}
           </button>
         {/each}
       </div>
+      {#if myTurn && holdsGhee}
+        <div class="buybar">
+          <span>घी से कोई भी एक कार्ड लें</span>
+          <button class="secondary" class:on={barterMode} onclick={() => (barterMode = !barterMode)}>
+            {barterMode ? 'कार्ड चुनें…' : 'घी से बदलें'}
+          </button>
+        </div>
+      {/if}
       {#if myTurn}
         <div class="buybar">
           <span>{picked.length} चुने · {pickTotal} सिक्के</span>
@@ -456,7 +505,6 @@
             <span>{player.name}</span>
             <span class="stats">
               <span class="stat"><img src={coinImg} alt="सिक्के" />{player.coins}</span>
-              <span class="stat"><img src={gheeImg} alt="बरनियाँ" />{player.pots}</span>
               <span class="cards">{player.hand.length} कार्ड</span>
             </span>
           </div>
@@ -479,13 +527,12 @@
         </div>
         <p class="hint">अपने कार्ड चुनें (एक या अधिक):</p>
         <div class="chips">
-          {#each me?.hand ?? [] as card (card.id)}
+          {#each (me?.hand ?? []).filter((card) => card.kind !== 'ghee') as card (card.id)}
             <button class="chip" class:on={tradeGive.includes(card.id)} onclick={() => toggleGive(card.id)}>{KIND_NAMES[card.kind]}</button>
           {/each}
         </div>
         <div class="row">
-          <label class="inline">बरनियाँ<input type="number" min="0" max={me?.pots ?? 0} bind:value={tradePots} /></label>
-          <button disabled={busy || !tradeTo || (tradeGive.length === 0 && tradePots === 0)} onclick={sendOffer}>प्रस्ताव भेजें</button>
+          <button disabled={busy || !tradeTo || tradeGive.length === 0} onclick={sendOffer}>प्रस्ताव भेजें</button>
         </div>
       </section>
     {/if}
@@ -536,6 +583,10 @@
   .card:disabled { opacity: 0.55; cursor: not-allowed; }
   .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
   .card .name { font-size: 0.95rem; font-weight: 600; margin-top: 0.15rem; }
+  .card .pair { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.82rem; font-weight: 700; }
+  .card .pair .cheap { color: #146c2e; }
+  .card .pair .dear { color: #b3261e; }
+  .card .pair .slash { opacity: 0.45; }
   .card .price { font-size: 0.9rem; font-weight: 700; }
   .card .price.cheap, .card .tier.cheap { color: #146c2e; }
   .card .price.dear,  .card .tier.dear  { color: #b3261e; }
@@ -592,6 +643,16 @@
   @keyframes banner-in { from { opacity: 0; transform: translate(-50%, -0.5rem) scale(0.96); }
                          to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
   .coin-stat { position: relative; }
+  .dalal-note { display: inline-block; margin-inline-start: 0.4rem; padding: 0.1rem 0.5rem;
+                border-radius: 99rem; background: #fff2d6; border: 1px solid var(--brass);
+                color: #7a4a00; font-size: 0.78rem; font-weight: 600;
+                animation: dalal-in 1.8s ease-out both; }
+  @keyframes dalal-in {
+    0% { opacity: 0; transform: translateY(0.3rem); }
+    12% { opacity: 1; transform: translateY(0); }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
   .coin-fly { position: absolute; left: 0.1rem; top: -0.15rem; font-weight: 700; font-size: 0.9rem;
               pointer-events: none; animation: coin-fly 1.1s ease-out both; }
   .coin-fly.plus { color: #146c2e; }

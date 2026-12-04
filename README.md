@@ -109,21 +109,22 @@ Devanagari comes from `@fontsource/mukta` (body) and
 
 ## बाज़ार के नियम / Bazaar rules, briefly
 
-- **Setup:** 3 players → 24 coins, 3 pots and 2 cards each. 4 players → 18
-  coins, 2 pots and 2 cards each. Bazaar opens with 5 cards.
-- **Prices:** each good has two prices, भाव and महँगा. Four copies in the
+- **Setup:** 3 players → 24 coins and 2 cards each. 4 players → 18 coins and
+  2 cards each. Bazaar opens with 5 cards.
+- **Prices:** each good has two prices, भाव and महँगा. Three copies in the
   bazaar make a good cheap; fewer make it dear.
 - **Buy:** any number of cards in one action, each at the price shown.
-- **Sell:** into the bazaar, at the price *after* your cards land.
-  Your own sale
-  moves the price. Half price if the bazaar overflows.
-- **Trade:** offer another player cards and pots for a kind you want; they
-  accept or decline.
-- **Round:** everyone acts once, then the bazaar refills to 10 cards. Sales can
-  push it above 10; the cap only governs refills.
+- **Sell:** into the bazaar, at the price shown *before* your cards land, minus
+  the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 1, छित्तर 2.
+- **Ghee:** a free barter card, and you may hold only one at a time. Spend it on
+  the market to take any one card. It cannot be sold, and it never passes to
+  another player.
+- **Trade:** offer another player cards for a kind you want; they accept or
+  decline.
+- **Round:** everyone acts once. Then the whole bazaar goes back into the deck,
+  the deck is reshuffled, and 8 fresh cards come out.
 - **End:** after 12 rounds. Every game is the same length.
-- **Score:** coins, plus the market value of the goods still in your hand, plus
-  5 for holding the most pots.
+- **Score:** coins, plus the market value of the goods still in your hand.
 
 The whole engine is in `src/lib/multi/engine.ts` and is pure: the same event
 list always reduces to the same state, and the deck is shuffled from a seed
