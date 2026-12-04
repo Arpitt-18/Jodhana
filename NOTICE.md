@@ -53,3 +53,36 @@ npm run test:e2e:update-snapshots
 
 The `.spec.ts` files and their scenario folders are untouched and still describe
 the same behaviour.
+
+---
+
+## Changes after 2026-12-01
+
+### 2026-12-02 — wording and card ids
+
+1. Goods renamed: `बंधेज का कपड़ा` → **बंधेज**, `मथानिया मिर्ची` → **मिर्ची**,
+   `चित्तर पत्थर` → **छित्तर**.
+2. The camel card was renamed to ghee: the card id `camel` became **`ghee`**
+   throughout the rules engine, event payloads, bot search, CSS classes and
+   tests. The artwork file is still `static/components/camel.webp`, mapped by
+   `artFile()` in `src/lib/config.ts`.
+3. The winning line reads **"{name} से राव जोधा प्रसन्न हुए!"**. An earlier
+   draft named a living person; it was replaced with Rao Jodha (d. 1489),
+   founder of Jodhpur.
+4. Seal artwork is inspired by the historic Marwar flag. It is original
+   artwork, not a reproduction of any publisher's or institution's emblem.
+
+### 2026-12-04 — Jodhana Bazaar
+
+5. **New game mode** for three to four players, in `src/lib/multi/engine.ts`
+   and `src/routes/multi/+page.svelte`. It has its own rules, its own economy
+   and its own state machine; it does not import the classic rule module.
+6. **Bots removed from the interface.** The "play against the computer" and
+   "add computer opponent" controls are gone. The bot modules remain in the
+   repository, unused.
+7. Two modes are now named in `MODE_NAMES` (`src/lib/config.ts`):
+   **जोधाणा क्लासिक** for two players and **जोधाणा बाज़ार** for three or four.
+   The manifest, page titles and home screen use these names.
+
+Everything in this section was authored for this project and is released under
+the same GPL-3.0 licence.

@@ -6,7 +6,7 @@
   import { assets as assetBase } from '$app/paths';
   import { onMount, tick } from 'svelte';
   import { initializeFirebase } from '$lib/firebase';
-  import { goodLabel, BOT_LABELS, SEAL, GAME_TITLE , artFile } from '$lib/config';
+  import { goodLabel, BOT_LABELS, SEAL, GAME_TITLE, MODE_NAMES, artFile } from '$lib/config';
   import {
     createGameRepository,
     gameRoomExists,
@@ -1339,7 +1339,7 @@
 </script>
 
 <svelte:head>
-  <title>{GAME_TITLE} — सीधा कार्ड खेल</title>
+  <title>{MODE_NAMES.classic}</title>
 </svelte:head>
 
 <svelte:window
@@ -1378,8 +1378,8 @@
     {#if !lobby.gameId}
       <form class="join-card" onsubmit={(event) => event.preventDefault()}>
         <div class="mode-picker">
-          <span class="mode active">2 खिलाड़ी · क्लासिक</span>
-          <a class="mode" href="multi">3–4 खिलाड़ी · बाज़ार</a>
+          <span class="mode active">{MODE_NAMES.classic} · 2 खिलाड़ी</span>
+          <a class="mode" href="multi">{MODE_NAMES.bazaar} · 3–4 खिलाड़ी</a>
         </div>
         <label>
           आपका नाम

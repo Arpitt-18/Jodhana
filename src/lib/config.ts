@@ -6,6 +6,12 @@
 /** खेल का नाम / game title */
 export const GAME_TITLE = 'जोधाणा';
 
+/** दो मोड के नाम / the two modes */
+export const MODE_NAMES = {
+  classic: 'जोधाणा क्लासिक',
+  bazaar: 'जोधाणा बाज़ार'
+} as const;
+
 /** छोटा वाक्य, टैब और मैनिफ़ेस्ट में / short tagline */
 export const GAME_TAGLINE = 'राव जोधा का दरबार';
 

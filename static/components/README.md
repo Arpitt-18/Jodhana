@@ -30,3 +30,5 @@ up by name. Just replace the file; nothing else to edit.
 
 सारे कार्ड पर एक जैसा फ़्रेम, कोना और छाया `src/theme.css` के `--radius`,
 `--shadow`, `--brass` से आता है — अलग-अलग स्रोत की तस्वीरें भी एक जैसी दिखेंगी।
+
+`coin.webp` — 512 × 512 coin icon used beside coin counts in Jodhana Bazaar.

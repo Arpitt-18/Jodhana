@@ -1,23 +1,47 @@
 # जोधाणा — Jodhana
 
-दो खिलाड़ियों का व्यापारिक कार्ड खेल, ब्राउज़र में। माल खरीदो, गायों से
-बदलो, और प्रतिद्वंद्वी से पहले दो विजय-मुहरें कमाओ।
+दो खेल, एक बाज़ार। ब्राउज़र में सीधे खेलें, दोस्तों के साथ।
 
-A two-player trading card game in the browser, with a Hindi interface.
+Two games, one bazaar. Play in the browser with your friends.
+
+---
+
+## दो मोड / Two modes
+
+| मोड | खिलाड़ी | यह क्या है |
+| --- | --- | --- |
+| **जोधाणा क्लासिक** | 2 | क्लासिक व्यापारिक कार्ड खेल — माल खरीदो, बदलो, और प्रतिद्वंद्वी से पहले दो मुहरें जीतो |
+| **जोधाणा बाज़ार** | 3–4 | खुला बाज़ार — सिक्के, बदलती कीमतें, और आपसी सौदे |
+
+**Jodhana Classic** is the two-player trading card game: a shared market of
+five cards, declining token ladders, and two seals to win the match.
+
+**Jodhana Bazaar** is the three-to-four player market game: everyone starts with
+coins, prices rise and fall with how much of each good sits in the bazaar, ghee
+pots are barter currency, and players trade directly with each other.
+
+Both modes share one Firebase project and one room-code system, so the same
+deployment hosts both.
 
 ---
 
 ## यह क्या है / What this is
 
-This is a Hindi-language reskin of the open-source Jaipur implementation by
-Alex Nicolaou (`anicolao/jaipur`, GPL-3.0). **All player-facing text has been
-translated to Hindi.** The nine component illustrations that shipped with the
-original have been replaced with clean placeholders so you can drop in your
-own artwork. See `NOTICE.md` for exactly what changed.
+The **Classic** mode began as a Hindi reskin of the open-source Jaipur
+implementation by Alex Nicolaou (`anicolao/jaipur`, GPL-3.0). All player-facing
+text was translated to Hindi, the nine illustrations were replaced with
+placeholders, and the names were changed throughout.
 
-Card names (Diamond, Gold, Silver, Cloth, Spice, Leather, Camel) and all
-numerals stay in Latin script by design, so the card labels remain readable
-while the surrounding interface is in Devanagari.
+The **Bazaar** mode is new: a different game with its own rules engine, its own
+economy and its own screens. It does not share the classic rule module.
+
+Card ids (`diamond`, `gold`, `silver`, `cloth`, `spice`, `leather`, `ghee`) and
+all numerals stay in Latin script by design, so the card labels stay readable
+while the interface is in Devanagari.
+
+See `NOTICE.md` for the full list of changes and the attribution.
+
+---
 
 ## चलाना / Running it
 
@@ -27,35 +51,40 @@ cp .env.example .env      # then fill in your Firebase values
 npm run dev               # http://127.0.0.1:5185
 ```
 
-Online two-player rooms need a Firebase project — see
-[`FIREBASE-SETUP.md`](FIREBASE-SETUP.md). Without it the page loads but
-cannot create or join rooms.
+Both modes need Firebase, because game state lives in Firestore. See
+[`FIREBASE-SETUP.md`](FIREBASE-SETUP.md). Without it the page loads but cannot
+create or join rooms.
 
-Single-player against the built-in computer opponent still needs Firebase,
-because the game state lives in Firestore.
+There are no bots: every opponent is a real person.
+
+---
 
 ## कला बदलना / Swapping the art
 
 Replace these nine files in `static/components/`. Keep the filenames and keep
-them **512 × 512**, WebP (PNG also works if you update nothing else).
+them **512 × 512** WebP.
 
 | File | Used for |
 | --- | --- |
-| `diamond.webp` | Diamond cards and tokens |
-| `gold.webp` | Gold cards and tokens |
-| `silver.webp` | Silver cards and tokens |
-| `cloth.webp` | Cloth cards and tokens |
-| `spice.webp` | Spice cards and tokens |
-| `leather.webp` | Leather cards and tokens |
-| `camel.webp` | Camel cards and the herd |
-| `seal.webp` | Seal of Excellence |
+| `diamond.webp` | सोना cards and tokens |
+| `gold.webp` | चाँदी cards and tokens |
+| `silver.webp` | छित्तर cards and tokens |
+| `cloth.webp` | बंधेज cards and tokens |
+| `spice.webp` | मिर्ची cards and tokens |
+| `leather.webp` | नमकीन cards and tokens |
+| `camel.webp` | घी की बरनी cards and the herd |
+| `seal.webp` | मुहर जोधा री |
 | `card-back.webp` | Deck back, hidden hands, bonus tokens |
+| `coin.webp` | Coin icon in Jodhana Bazaar |
 
-Nothing in the code needs editing — the app loads these by filename through
-`src/lib/PieceArt.svelte`.
+The card id for ghee is `ghee`, but the artwork file is still `camel.webp`.
+`artFile()` in `src/lib/config.ts` maps one to the other — rename the file and
+delete that one line if you prefer.
 
 **Do not use the published Jaipur artwork, logo or card layouts.** Those belong
-to the game's publisher. Draw or commission your own, or generate original art.
+to the publisher. Draw or commission your own.
+
+---
 
 ## टेक्स्ट बदलना / Editing the text
 
@@ -63,66 +92,75 @@ There is no i18n layer: the Hindi strings are inline in the `.svelte` files.
 
 | Where | What |
 | --- | --- |
-| `src/routes/+page.svelte` | Main table: lobby, market, hand, status messages |
+| `src/lib/config.ts` | Game title, mode names, seal, goods labels |
+| `src/routes/+page.svelte` | Classic: lobby, market, hand, status messages |
+| `src/routes/multi/+page.svelte` | Bazaar: lobby, market, trades, scoring |
 | `src/lib/GameSummary.svelte` | Round and match summaries |
 | `src/routes/hand/+page.svelte` | Phone hand controller |
 | `src/routes/tt/+page.svelte` | Shared tabletop mode |
 | `src/lib/score-summary.ts` | Tie-break sentences |
 
-Devanagari font fallbacks (`Noto Sans/Serif Devanagari`, `Nirmala UI`, `Mangal`)
-have been appended to every `font-family` stack. The bundled Latin fonts have no
-Devanagari glyphs, so the browser falls through to those.
+Devanagari comes from `@fontsource/mukta` (body) and
+`@fontsource/tiro-devanagari-hindi` (headings), imported in
+`+layout.svelte`. To swap them, change `--font-body` and `--font-display` in
+`theme.css` and add the matching `@fontsource` import.
+
+---
+
+## बाज़ार के नियम / Bazaar rules, briefly
+
+- **Setup:** 3 players → 12 coins and 3 pots each, bazaar of 8. 4 players → 9
+  coins and 2 pots each, bazaar of 10.
+- **Prices:** each good has two prices, भाव and महँगा. Two or more of that good
+  in the bazaar makes it cheap; one or fewer makes it dear.
+- **Buy:** any number of cards in one action, each at the price shown.
+- **Sell:** into the bazaar, priced *after* your cards land — so your own sale
+  moves the price. Half price if the bazaar overflows.
+- **Trade:** offer another player cards and pots for a kind you want; they
+  accept or decline.
+- **Round:** everyone acts once, then the bazaar refills.
+- **End:** when the deck can no longer refill. Most coins wins, plus 5 for
+  holding the most pots.
+
+The whole engine is in `src/lib/multi/engine.ts` and is pure: the same event
+list always reduces to the same state, and the deck is shuffled from a seed
+derived from the room code.
+
+---
 
 ## प्रकाशन / Publishing on GitHub Pages
 
-`adapter-static` is already configured, and the base path is read from
+`adapter-static` is configured and the base path is read from
 `PUBLIC_BASE_PATH`:
 
-- Project site (`username.github.io/mol-bhaav`) → `PUBLIC_BASE_PATH=/mol-bhaav`
-- User site (`username.github.io`) → leave it empty
+- Project site (`username.github.io/jodhana`) → `PUBLIC_BASE_PATH=/jodhana`
+- Custom domain or user site → leave it empty
 
-Copy `deploy-pages.yml.example` to `.github/workflows/deploy-pages.yml` for a
-minimal npm-based build. The repo's original `ci-and-deploy.yml` expects Nix and
-Bun and runs the full Playwright suite; either set that up or use the simple one.
+Copy `deploy-pages.yml.example` to `.github/workflows/deploy-pages.yml`. The
+repo's original `ci-and-deploy.yml` expects Nix and Bun; delete it or set that
+up separately.
 
-**Also add your Pages domain to Firebase** (Authentication → Settings →
-Authorized domains), or anonymous sign-in will be rejected on the live site.
+**Add your domain to Firebase** (Authentication → Settings → Authorized
+domains), or anonymous sign-in is rejected on the live site.
+
+---
 
 ## बदलना आसान है / Where to customise
 
-तीन जगहें, बस। Everything a designer or translator needs is in three places:
-
 | क्या बदलना है / What | कहाँ / Where |
 | --- | --- |
-| रंग, फ़ॉन्ट, कोना, छाया | **`src/theme.css`** — एक ही फ़ाइल में सारे `--variables` |
-| खेल का नाम, मुहर का नाम, माल के नाम, बॉट के नाम | **`src/lib/config.ts`** |
-| कार्ड की तस्वीरें | **`static/components/`** — नौ WebP फ़ाइलें, नाम वही रखें |
+| रंग, फ़ॉन्ट, कोना, छाया | **`src/theme.css`** |
+| खेल के नाम, मोड के नाम, मुहर, माल के नाम | **`src/lib/config.ts`** |
+| कार्ड की तस्वीरें | **`static/components/`** — नौ WebP फ़ाइलें |
+| बाज़ार के नियम और कीमतें | **`src/lib/multi/engine.ts`** — `PRICES`, `SETUP`, `CARD_COUNTS` |
 
 `src/theme.css` is imported once in `src/routes/+layout.svelte`, so every page
-inherits it. Change `--indigo` and the whole game shifts colour; change
-`--font-body` and the typography changes everywhere. Nothing else needs editing.
+inherits it.
 
-`src/lib/config.ts` holds `GAME_TITLE`, `GAME_TAGLINE`, `SEAL.name`,
-`SEAL.plural`, `BOT_LABELS` and `CARD_LABELS`. Rename the seal or a good there
-and every screen, log line and screen-reader label follows automatically —
-`cardLabel()` reads from it.
+`config.ts` holds `GAME_TITLE`, `MODE_NAMES`, `SEAL`, `BOT_LABELS` and
+`CARD_LABELS`. Rename a good there and every screen, log line and
+screen-reader label follows automatically.
 
 **Never rename the ids** (`diamond`, `gold`, `silver`, `cloth`, `spice`,
-`leather`, `camel`) in `CARD_LABELS`, or the `value` attributes on the bot
-options. Those strings are the data model and the rules engine keys off them.
-Change only the right-hand side.
-
-### Typography
-
-Devanagari comes from `@fontsource/mukta` (body) and
-`@fontsource/tiro-devanagari-hindi` (headings), installed as dependencies and
-imported in `+layout.svelte`. To swap them, change `--font-body` and
-`--font-display` in `theme.css` and add the matching `@fontsource` import.
-
-## लाइसेंस / Licence
-
-GPL-3.0-only, inherited from the upstream project. If you publish this, it must
-stay GPL-3.0 and the source must stay available. See `NOTICE.md`.
-
-"Jaipur" is a trademark of the board game's publisher. This project is not
-affiliated with or endorsed by them, and ships no publisher artwork.
+`leather`, `ghee`) — those strings are the data model for both games. Change
+only the right-hand side.

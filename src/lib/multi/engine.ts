@@ -5,7 +5,12 @@
  * state. The deck is shuffled from a seed derived from the game id, so no
  * randomness is ever stored — only the events.
  */
-import type { Good } from '$lib/jaipur-rules';
+/**
+ * The six goods are defined here, not borrowed from the classic game's rule
+ * module: the bazaar is its own game with its own economy.
+ */
+export const GOODS = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'] as const;
+export type Good = (typeof GOODS)[number];
 
 export type MultiKind = Good | 'ghee';
 
@@ -33,10 +38,15 @@ export interface TradeOffer {
   wantPots: number;
 }
 
+/** How the game ends: when the deck runs dry, or after a fixed number of rounds. */
+export type EndMode = 'deck' | 'rounds';
+
 export interface MultiState {
   gameId: string;
   started: boolean;
   finished: boolean;
+  endMode: EndMode;
+  maxRounds: number;
   capacity: number;
   players: MultiPlayer[];
   bazaar: MultiCard[];
@@ -70,9 +80,7 @@ export const CARD_COUNTS: Record<MultiKind, number> = {
   ghee: 9
 };
 
-export const GOOD_ORDER: MultiKind[] = [
-  'diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'
-];
+export const GOOD_ORDER: readonly Good[] = GOODS;
 
 /** Per player-count setup. */
 export const SETUP: Record<number, { coins: number; potsEach: number; capacity: number }> = {
@@ -82,7 +90,7 @@ export const SETUP: Record<number, { coins: number; potsEach: number; capacity: 
 };
 
 /** Threshold: this many copies in the bazaar (or more) makes a good cheap. */
-export const CHEAP_THRESHOLD = 2;
+export const CHEAP_THRESHOLD = 3;
 
 export const POT_BONUS = 5;
 
@@ -177,14 +185,22 @@ function orderForRound(players: MultiPlayer[], seats: string[]): string[] {
     .map((player) => player.uid);
 }
 
+function finish(state: MultiState): void {
+  state.finished = true;
+  const best = [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid));
+  state.winnerUid = best[0]?.uid ?? null;
+}
+
 function refillBazaar(state: MultiState): void {
   while (state.bazaar.length < state.capacity && state.deck.length > 0) {
     state.bazaar.push(state.deck.shift()!);
   }
-  if (state.bazaar.length < state.capacity && state.deck.length === 0) {
-    state.finished = true;
-    const best = [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid));
-    state.winnerUid = best[0]?.uid ?? null;
+  if (
+    state.endMode === 'deck' &&
+    state.bazaar.length < state.capacity &&
+    state.deck.length === 0
+  ) {
+    finish(state);
   }
 }
 
@@ -192,6 +208,10 @@ function advanceTurn(state: MultiState): void {
   state.turnIndex += 1;
   if (state.turnIndex >= state.turnOrder.length) {
     state.round += 1;
+    if (state.endMode === 'rounds' && state.round > state.maxRounds) {
+      finish(state);
+      return;
+    }
     refillBazaar(state);
     if (!state.finished) {
       state.turnOrder = orderForRound(state.players, state.players.map((p) => p.uid));
@@ -201,24 +221,29 @@ function advanceTurn(state: MultiState): void {
 }
 
 // ------------------------------------------------------------------- actions
-export function canBuy(state: MultiState, uid: string, cardId: string): boolean {
+export function canBuy(state: MultiState, uid: string, cardIds: string[]): boolean {
   if (currentUid(state) !== uid) return false;
-  const card = state.bazaar.find((entry) => entry.id === cardId);
-  if (!card) return false;
+  if (cardIds.length === 0) return false;
   const player = playerOf(state, uid);
   if (!player) return false;
-  return player.coins >= priceOf(state, card.kind);
+  const cards = cardIds.map((id) => state.bazaar.find((entry) => entry.id === id));
+  if (cards.some((card) => !card)) return false;
+  // every card is priced as it stands *before* the purchase
+  const total = cards.reduce((sum, card) => sum + priceOf(state, card!.kind), 0);
+  return player.coins >= total;
 }
 
-export function buy(state: MultiState, uid: string, cardId: string): MultiState {
-  if (!canBuy(state, uid, cardId)) return state;
+/** Buy one or more cards in a single action, all at their pre-purchase price. */
+export function buy(state: MultiState, uid: string, cardIds: string[]): MultiState {
+  if (!canBuy(state, uid, cardIds)) return state;
   const next = clone(state);
-  const index = next.bazaar.findIndex((entry) => entry.id === cardId);
-  const [card] = next.bazaar.splice(index, 1);
   const player = playerOf(next, uid)!;
-  player.coins -= priceOf(next, card.kind);
-  player.hand.push(card);
-  next.log.push(`${player.name} ने ${card.kind} खरीदा`);
+  const cards = cardIds.map((id) => next.bazaar.find((entry) => entry.id === id)!);
+  const total = cards.reduce((sum, card) => sum + priceOf(next, card.kind), 0);
+  player.coins -= total;
+  next.bazaar = next.bazaar.filter((card) => !cardIds.includes(card.id));
+  player.hand.push(...cards);
+  next.log.push(`${player.name} ने ${cards.length} कार्ड खरीदे · ${total} सिक्के`);
   advanceTurn(next);
   return next;
 }
@@ -327,7 +352,11 @@ export function declineTrade(state: MultiState, uid: string): MultiState {
 }
 
 // --------------------------------------------------------------------- setup
-export function createGame(gameId: string, seats: { uid: string; name: string }[]): MultiState {
+export function createGame(
+  gameId: string,
+  seats: { uid: string; name: string }[],
+  options: { endMode?: EndMode; rounds?: number } = {}
+): MultiState {
   const setup = SETUP[seats.length] ?? SETUP[3];
   const deck = buildDeck(gameId);
   const players: MultiPlayer[] = seats.map((seat) => ({
@@ -354,6 +383,8 @@ export function createGame(gameId: string, seats: { uid: string; name: string }[
     gameId,
     started: true,
     finished: false,
+    endMode: options.endMode ?? 'deck',
+    maxRounds: options.rounds ?? 12,
     capacity: setup.capacity,
     players,
     bazaar,
@@ -422,12 +453,21 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
         break;
       case 'multi/started':
         if (!state && seats.length >= 2 && seats.length <= 4) {
-          state = createGame(gameId, seats);
+          const endMode = event.payload.endMode === 'rounds' ? 'rounds' : 'deck';
+          const rounds = Number(event.payload.rounds ?? 12);
+          state = createGame(gameId, seats, { endMode, rounds });
         }
         break;
-      case 'multi/bought':
-        if (state) state = buy(state, event.actorUid, String(event.payload.cardId));
+      case 'multi/bought': {
+        if (!state) break;
+        const ids = Array.isArray(event.payload.cardIds)
+          ? (event.payload.cardIds as string[])
+          : event.payload.cardId
+            ? [String(event.payload.cardId)]
+            : [];
+        state = buy(state, event.actorUid, ids);
         break;
+      }
       case 'multi/sold':
         if (state) {
           state = sell(

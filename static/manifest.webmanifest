@@ -1,7 +1,7 @@
 {
-  "name": "जोधाणा — दो खिलाड़ियों का व्यापारिक कार्ड खेल",
+  "name": "जोधाणा — क्लासिक और बाज़ार",
   "short_name": "जोधाणा",
-  "description": "A realtime two-player implementation of the Jaipur card game.",
+  "description": "दो खिलाड़ियों का जोधाणा क्लासिक, और तीन–चार खिलाड़ियों का जोधाणा बाज़ार। ब्राउज़र में सीधे खेलें।",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

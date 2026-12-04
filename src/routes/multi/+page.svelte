@@ -17,7 +17,7 @@
     type MultiKind,
     type MultiLobby
   } from '$lib/multi/engine';
-  import { goodLabel, artFile, GAME_TITLE } from '$lib/config';
+  import { artFile, MODE_NAMES } from '$lib/config';
 
   const KIND_NAMES: Record<MultiKind, string> = {
     diamond: 'सोना',
@@ -39,6 +39,18 @@
   let error = $state('');
   let repository: GameRepository | null = null;
 
+  // host options
+  let endMode = $state<'deck' | 'rounds'>('deck');
+  const ROUNDS = 12;
+
+  // artwork
+  const coinImg = `${assetBase}/components/coin.webp`;
+  const gheeImg = `${assetBase}/components/${artFile('ghee')}.webp`;
+
+  // bazaar selection
+  let picked = $state<string[]>([]);
+  let lastTurn = $state('');
+
   // trade form
   let tradeTo = $state('');
   let tradeGive = $state<string[]>([]);
@@ -51,11 +63,30 @@
   const others = $derived(state?.players.filter((p) => p.uid !== uid) ?? []);
   const myOffer = $derived(state?.offer && state.offer.toUid === uid ? state.offer : null);
   const seatsNeeded = $derived((lobby?.seats.length ?? 0) < 3);
+  const pickTotal = $derived(
+    state
+      ? picked.reduce((sum, id) => {
+          const card = state.bazaar.find((entry) => entry.id === id);
+          return sum + (card ? priceOf(state, card.kind) : 0);
+        }, 0)
+      : 0
+  );
+  const canAfford = $derived(me ? me.coins >= pickTotal : false);
+
+  // clear the selection whenever the turn moves
+  $effect(() => {
+    const cur = state ? currentUid(state) : null;
+    if ((cur ?? '') !== lastTurn) {
+      lastTurn = cur ?? '';
+      picked = [];
+    }
+  });
 
   onMount(async () => {
     try {
       const services = await initializeFirebase();
-      uid = services.uid;
+      uid = services.auth.currentUser?.uid ?? '';
+      if (!uid) throw new Error('साइन-इन नहीं हो सका');
       const requested = $page.url.searchParams.get('gameId') ?? '';
       if (requested && isRoomCode(normalizeRoomCode(requested))) {
         codeInput = normalizeRoomCode(requested);
@@ -70,6 +101,7 @@
   });
 
   async function attach(id: string, db: Parameters<typeof createGameRepository>[0]) {
+    if (!uid) throw new Error('साइन-इन नहीं हो सका');
     repository = createGameRepository(db, id, uid);
     repository.subscribe(
       (events) => {
@@ -85,6 +117,8 @@
     busy = true; error = '';
     try {
       const services = await initializeFirebase();
+      uid = services.auth.currentUser?.uid ?? '';
+      if (!uid) throw new Error('साइन-इन नहीं हो सका');
       let code = generateRoomCode();
       let tries = 0;
       while (tries < 8 && (await gameRoomExists(services.db, code))) { code = generateRoomCode(); tries += 1; }
@@ -101,6 +135,8 @@
     busy = true; error = '';
     try {
       const services = await initializeFirebase();
+      uid = services.auth.currentUser?.uid ?? '';
+      if (!uid) throw new Error('साइन-इन नहीं हो सका');
       gameId = code;
       await attach(code, services.db);
       await repository!.append('multi/joined', { name: displayName.trim() });
@@ -111,14 +147,19 @@
   async function startGame() {
     if (busy) return;
     busy = true;
-    await repository!.append('multi/started', {});
+    await repository!.append('multi/started', { endMode, rounds: ROUNDS });
     busy = false;
   }
 
-  async function buy(cardId: string) {
-    if (busy || !myTurn) return;
+  function togglePick(id: string) {
+    picked = picked.includes(id) ? picked.filter((entry) => entry !== id) : [...picked, id];
+  }
+
+  async function buyPicked() {
+    if (busy || !myTurn || picked.length === 0) return;
     busy = true;
-    await repository!.append('multi/bought', { cardId });
+    await repository!.append('multi/bought', { cardIds: [...picked] });
+    picked = [];
     busy = false;
   }
 
@@ -162,13 +203,13 @@
 </script>
 
 <svelte:head>
-  <title>{GAME_TITLE} — बहु-खिलाड़ी</title>
+  <title>{MODE_NAMES.bazaar}</title>
 </svelte:head>
 
 <main>
   <header>
     <a class="back" href="..">← मुख्य पृष्ठ</a>
-    <h1>{GAME_TITLE} · बहु-खिलाड़ी</h1>
+    <h1>{MODE_NAMES.bazaar}</h1>
     {#if status}<span class="status">{status}</span>{/if}
   </header>
 
@@ -192,6 +233,13 @@
         {#each lobby.seats as seat}<li>{seat.name}</li>{/each}
       </ul>
       {#if lobby.hostUid === uid}
+        <label class="end-mode">
+          खेल कब खत्म हो?
+          <select bind:value={endMode}>
+            <option value="deck">डेक खत्म होने पर</option>
+            <option value="rounds">{ROUNDS} दौर के बाद</option>
+          </select>
+        </label>
         <button disabled={busy || seatsNeeded} onclick={startGame}>
           {seatsNeeded ? `अभी ${lobby.seats.length}/3 खिलाड़ी` : 'खेल शुरू करें'}
         </button>
@@ -203,7 +251,11 @@
     <section class="bar">
       <span>दौर {state.round}</span>
       <span class:mine={myTurn}>{myTurn ? 'आपकी चाल' : `${state.players.find((p) => p.uid === currentUid(state))?.name ?? '—'} की चाल`}</span>
-      {#if me}<span>सिक्के {me.coins}</span><span>बरनियाँ {me.pots}</span>{/if}
+      {#if me}
+        <span class="stat"><img src={coinImg} alt="सिक्के" />{me.coins}</span>
+        <span class="stat"><img src={gheeImg} alt="बरनियाँ" />{me.pots}</span>
+      {/if}
+      <span class="mode-tag">{state.endMode === 'rounds' ? `${state.maxRounds} दौर` : 'डेक खत्म'}</span>
     </section>
 
     {#if myOffer}
@@ -224,7 +276,13 @@
         {#each state.bazaar as card (card.id)}
           {@const price = priceOf(state, card.kind)}
           {@const tier = priceTier(state, card.kind)}
-          <button class="card" disabled={busy || !myTurn || !me || me.coins < price} onclick={() => buy(card.id)}>
+          <button
+            class="card"
+            class:picked={picked.includes(card.id)}
+            disabled={busy || !myTurn}
+            aria-pressed={picked.includes(card.id)}
+            onclick={() => togglePick(card.id)}
+          >
             <img src={`${assetBase}/components/${artFile(card.kind)}.webp`} alt="" />
             <span class="name">{KIND_NAMES[card.kind]}</span>
             <span class="price" class:cheap={tier === 0}>{price} सिक्के</span>
@@ -232,6 +290,14 @@
           </button>
         {/each}
       </div>
+      {#if myTurn}
+        <div class="buybar">
+          <span>{picked.length} चुने · {pickTotal} सिक्के</span>
+          <button disabled={busy || picked.length === 0 || !canAfford} onclick={buyPicked}>
+            {canAfford ? 'खरीदें' : 'सिक्के कम हैं'}
+          </button>
+        </div>
+      {/if}
     </section>
 
     <section class="cols">
@@ -251,7 +317,11 @@
         {#each others as player (player.uid)}
           <div class="hand-row">
             <span>{player.name}</span>
-            <span>{player.coins} सिक्के · {player.pots} बरनियाँ · {player.hand.length} कार्ड</span>
+            <span class="stats">
+              <span class="stat"><img src={coinImg} alt="सिक्के" />{player.coins}</span>
+              <span class="stat"><img src={gheeImg} alt="बरनियाँ" />{player.pots}</span>
+              <span class="cards">{player.hand.length} कार्ड</span>
+            </span>
           </div>
         {/each}
       </div>
@@ -288,7 +358,7 @@
         {#each [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid)) as player (player.uid)}
           <div class="hand-row">
             <span>{player.name}{potMajorityUid(state) === player.uid ? ' · बरनी बहुमत' : ''}</span>
-            <strong>{scoreOf(state, player.uid)}</strong>
+            <strong class="stat"><img src={coinImg} alt="सिक्के" />{scoreOf(state, player.uid)}</strong>
           </div>
         {/each}
       </section>
@@ -333,5 +403,15 @@
   .error { background: #7a1f1f; color: #fff; padding: 0.5rem 0.8rem; border-radius: var(--radius-sm); }
   .wait, .hint { font-size: 0.8rem; opacity: 0.7; margin: 0.2rem 0; }
   .offer { border-color: var(--bandhani); }
+  .stat { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .stat img { width: 1.45rem; height: 1.45rem; border-radius: 50%; object-fit: cover; }
+  .stats { display: inline-flex; align-items: center; gap: 0.7rem; }
+  .cards { font-size: 0.8rem; opacity: 0.75; }
+  .mode-tag { font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 99rem;
+              border: 1px solid var(--line); opacity: 0.8; }
+  .end-mode { display: grid; gap: 0.2rem; font-size: 0.82rem; margin: 0.4rem 0; }
+  .card.picked { outline: 3px solid var(--bandhani); background: #fff2f7; }
+  .buybar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
+            margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); font-size: 0.85rem; }
   @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
 </style>
