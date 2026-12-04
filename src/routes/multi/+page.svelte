@@ -472,7 +472,7 @@
         <div class="hand-stacks">
           {#each handByKind() as group (group.kind)}
             <div class="stack" class:ghee-stack={group.kind === 'ghee'}>
-              <span class="stack-count">{group.cards.length}</span>
+              <span class="stack-count">×{group.cards.length}</span>
               <div class="stack-cards">
                 {#each group.cards as card, i (card.id)}
                   <button
@@ -517,9 +517,7 @@
       </div>
     </section>
 
-    <div class="cols">
-
-      <section class="panel">
+    <section class="panel">
         <h2>भाव</h2>
         <div class="bhaav-grid">
           {#each GOOD_ORDER as kind (kind)}
@@ -535,8 +533,7 @@
             </div>
           {/each}
         </div>
-      </section>
-    </div>
+    </section>
     {/if}
   {/if}
   {#if roundBanner}
@@ -556,7 +553,9 @@
   .status { font-size: 0.8rem; color: var(--bandhani); }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.8rem; box-shadow: var(--shadow); }
   .cols { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr) minmax(13rem, 30%); }
-  .bar { font-size: 1rem; display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.9rem; padding: 0.5rem 0.8rem; background: var(--surface-soft); border-radius: var(--radius-sm); }
+  .bar { display: flex; align-items: center; gap: 1.1rem; flex-wrap: wrap;
+         font-size: 1.18rem; font-weight: 600; padding: 0.8rem 1.1rem;
+         background: var(--surface-soft); border-radius: var(--radius); }
   .bar .mine { font-weight: 700; color: var(--bandhani); }
   .bazaar { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
   .card { display: grid; gap: 0.15rem; justify-items: center; padding: 0.4rem;
@@ -634,7 +633,7 @@
   .score-detail .plus { opacity: 0.75; }
   .score-detail .total { font-size: 1.05rem; font-weight: 700; color: var(--bandhani); }
   .stat { display: inline-flex; align-items: center; gap: 0.32rem; font-size: 1rem; }
-  .stat img { width: 1.45rem; height: 1.45rem; border-radius: 50%; object-fit: cover; }
+  .stat img { width: 1.95rem; height: 1.95rem; border-radius: 50%; object-fit: cover; }
   .stats { display: inline-flex; align-items: center; gap: 0.7rem; }
   .cards { font-size: 0.8rem; opacity: 0.75; }
   .hand-cards { display: inline-flex; gap: 0.22rem; flex-wrap: wrap; perspective: 420px; }
@@ -686,8 +685,8 @@
     55% { transform: rotateY(0deg) scale(1.04); opacity: 1; }
     100% { transform: rotateY(0deg) scale(1); opacity: 1; }
   }
-  .mode-tag { font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 99rem;
-              border: 1px solid var(--line); opacity: 0.8; }
+  .mode-tag { font-size: 0.95rem; padding: 0.2rem 0.7rem; border-radius: 99rem;
+              border: 1px solid var(--line); opacity: 0.85; }
   .rules-mini { width: min(38rem, 100%); margin: 1rem auto; padding: 0.9rem 1rem;
                 background: #133c6c; color: #fff; border-radius: var(--radius);
                 box-shadow: var(--shadow); text-align: center; }
@@ -704,27 +703,28 @@
   .hand-stacks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
                  gap: 0.9rem 0.6rem; padding: 0.4rem 0 0.2rem; }
   .stack { display: grid; justify-items: center; gap: 0.28rem; }
-  .stack-count { font-size: 1.2rem; font-weight: 800; line-height: 1;
+  .stack-count { font-size: 1.45rem; font-weight: 800; line-height: 1;
                  color: var(--indigo); letter-spacing: 0.01em; }
-  .stack-cards { position: relative; width: 5.2rem; height: 5.2rem; }
+  .stack-cards { position: relative; width: 7rem; height: 7rem; }
   .stack-card { position: absolute; top: 0; left: calc(var(--i, 0) * 0.45rem);
-                width: 5.2rem; height: 5.2rem; padding: 0; border: 1px solid var(--line);
+                width: 7rem; height: 7rem; padding: 0; border: 1px solid var(--line);
                 border-radius: 6px; background: var(--surface); cursor: pointer;
-                transform: rotate(calc(var(--i, 0) * 3deg)); line-height: 0;
+                transform: rotate(calc(var(--i, 0) * 3deg)) translateX(calc(var(--i, 0) * 0.12rem));
+                line-height: 0;
                 box-shadow: 0 2px 6px rgb(30 63 102 / 18%); }
   .stack-card img { display: block; width: 100%; height: 100%;
                     border-radius: 5px; object-fit: cover; }
   .stack-card.selling { outline: 3px solid var(--bandhani); outline-offset: 1px; }
   .stack-card.ghee-on { outline: 3px solid #ffdd84; outline-offset: 1px; }
   .stack-card.flip { animation: card-flip-in 820ms ease-in-out both; }
-  .stack-label { font-size: 0.82rem; opacity: 0.82; text-align: center; }
+  .stack-label { font-size: 0.95rem; opacity: 0.85; text-align: center; }
   .ghee-stack .stack-card { border-color: var(--brass); }
 
   @media (max-width: 900px) {
     .cols { grid-template-columns: 1fr; }
     .bhaav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .hand-stacks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem 0.4rem; }
-    .stack-cards, .stack-card { width: 4.1rem; height: 4.1rem; }
+    .stack-cards, .stack-card { width: 5.2rem; height: 5.2rem; }
     .stack-card { left: calc(var(--i, 0) * 0.38rem); }
     .stack-count { font-size: 1rem; }
   }
@@ -732,7 +732,7 @@
     .cols { grid-template-columns: 1fr; }
     .bhaav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hand-stacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .stack-cards, .stack-card { width: 3.4rem; height: 3.4rem; }
+    .stack-cards, .stack-card { width: 4.2rem; height: 4.2rem; }
     .stack-card { left: calc(var(--i, 0) * 0.3rem); }
     .stack-count { font-size: 0.92rem; }
     main { font-size: 0.95rem; }

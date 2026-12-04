@@ -26,7 +26,7 @@
   <title>{MODE_NAMES.bazaar}</title>
 </svelte:head>
 
-<main style={`--bg: url("${assetBase}/components/bg.webp")`}>
+<main>
   <section class="hero">
     <p class="eyebrow">मारवाड़ का खुला बाज़ार</p>
     <img class="hero-card" src={`${assetBase}/components/card-back.webp`} alt="" />
@@ -70,7 +70,6 @@
     place-items: center;
     min-height: 100dvh;
     padding: 1.2rem;
-    background: var(--bg) center / cover no-repeat fixed;
   }
 
   .hero {

@@ -48,3 +48,15 @@
   --leading-body:    1.7;
   --leading-heading: 1.35;
 }
+
+/* bg.webp har page ke peeche, halke blue-white wash ke saath */
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background:
+    linear-gradient(rgb(234 240 248 / 62%), rgb(234 240 248 / 62%)),
+    var(--bg) center / cover no-repeat fixed;
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: var(--leading-body);
+}
