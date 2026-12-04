@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { assets as assetBase } from '$app/paths';
   import { MODE_NAMES } from '$lib/config';
   import { isRoomCode, normalizeRoomCode } from '$lib/room-code';
 
@@ -25,8 +26,9 @@
   <title>{MODE_NAMES.bazaar}</title>
 </svelte:head>
 
-<main>
+<main style={`--bg: url("${assetBase}/components/bg.webp")`}>
   <section class="hero">
+    <img class="hero-card" src={`${assetBase}/components/card-back.webp`} alt="" />
     <p class="eyebrow">मारवाड़ का खुला बाज़ार</p>
     <h1>{MODE_NAMES.bazaar}</h1>
     <p class="lede">सस्ता खरीदें, महँगा बेचें, और बारह दौर के बाद सबसे ज़्यादा सिक्कों के साथ उठें।</p>
@@ -69,6 +71,9 @@
     place-items: center;
     min-height: 100dvh;
     padding: 1.2rem;
+    background:
+      linear-gradient(rgb(234 240 248 / 55%), rgb(234 240 248 / 55%)),
+      var(--bg) center / cover no-repeat;
   }
 
   .hero {
@@ -82,6 +87,16 @@
     background: rgb(248 251 255 / 95%);
     box-shadow: 0 1.5rem 4rem rgb(30 63 102 / 16%);
     text-align: center;
+  }
+
+  .hero-card {
+    display: block;
+    align-self: center;
+    width: min(13rem, 62%);
+    height: auto;
+    margin: 0 auto 0.2rem;
+    border-radius: 1rem;
+    box-shadow: 0 0.8rem 2rem rgb(30 63 102 / 28%);
   }
 
   .eyebrow {
