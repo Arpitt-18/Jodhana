@@ -57,16 +57,21 @@
   let firestoreDb: Parameters<typeof createGameRepository>[0] | null = null;
 
   let lastBotTurn = '';
+  let botDebug = $state({ turn: '—', host: '—', key: '—', sent: 0, error: '' });
 
   /** Bot ki chaal: naya state aate hi, sirf host ka client. */
   function maybePlayBot(next: MultiLobby) {
     const board = next.state;
-    if (!board || board.finished) return;
-    if (next.hostUid !== uid) return;
+    if (!board) { botDebug = { ...botDebug, turn: 'no board' }; return; }
+    if (board.finished) { botDebug = { ...botDebug, turn: 'finished' }; return; }
+    if (next.hostUid !== uid) { botDebug = { ...botDebug, host: 'not host' }; return; }
+    botDebug = { ...botDebug, host: 'host' };
     const turn = currentUid(board);
+    botDebug = { ...botDebug, turn: turn ?? 'none' };
     if (!turn || !isBotUid(turn)) return;
 
     const key = `${board.gameIndex}:${board.round}:${board.turnIndex}:${turn}`;
+    botDebug = { ...botDebug, key };
     if (lastBotTurn === key) return;
     lastBotTurn = key;
 
@@ -79,9 +84,12 @@
             ...(move ? move.payload : {}),
             asUid: turn
           });
-        } catch {
-          // event fail hua to wahi turn dobara try karega
+          botDebug = { ...botDebug, sent: botDebug.sent + 1, error: '' };
+        } catch (cause) {
           lastBotTurn = '';
+          const message = cause instanceof Error ? cause.message : String(cause);
+          botDebug = { ...botDebug, error: message };
+          console.error('[bot] append failed', cause);
         }
       })();
     }, 700);
@@ -749,6 +757,16 @@
     </section>
     {/if}
   {/if}
+  {#if $page.url.searchParams.get('debug') === '1'}
+    <div class="bot-debug">
+      <strong>bot debug</strong>
+      <span>turn: {botDebug.turn}</span>
+      <span>host: {botDebug.host}</span>
+      <span>key: {botDebug.key}</span>
+      <span>sent: {botDebug.sent}</span>
+      {#if botDebug.error}<span class="err">error: {botDebug.error}</span>{/if}
+    </div>
+  {/if}
   {#if roundBanner}
     <div class="round-banner" role="status">
       <strong>दौर {roundBanner.round}</strong>
@@ -900,6 +918,12 @@
   .bhaav-tier { font-size: 0.82rem; }
   .bhaav-price.cheap, .bhaav-tier.cheap { color: var(--cheap); }
   .bhaav-price.dear,  .bhaav-tier.dear  { color: var(--dear); }
+  .bot-debug { position: fixed; left: 0.6rem; bottom: 0.6rem; z-index: 60;
+               display: grid; gap: 0.1rem; padding: 0.5rem 0.7rem; border-radius: 8px;
+               background: rgb(0 0 0 / 82%); color: #9df; font: 11px/1.4 monospace;
+               pointer-events: none; max-width: 26rem; }
+  .bot-debug strong { color: #ffdd84; }
+  .bot-debug .err { color: #ff9d94; }
   .round-banner { position: fixed; left: 50%; top: 18%; z-index: 50; transform: translateX(-50%);
                   display: grid; gap: 0.15rem; padding: 1rem 1.8rem; text-align: center;
                   background: #133c6c; color: #fff; border-radius: var(--radius);
