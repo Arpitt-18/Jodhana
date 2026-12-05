@@ -75,7 +75,10 @@
       void (async () => {
         try {
           if (!repository) return;
-          await repository.append(move ? move.type : 'multi/passed', move ? move.payload : {});
+          await repository.append(move ? move.type : 'multi/passed', {
+            ...(move ? move.payload : {}),
+            asUid: turn
+          });
         } catch {
           // event fail hua to wahi turn dobara try karega
           lastBotTurn = '';

@@ -473,7 +473,12 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
     }
   };
 
-  for (const event of events) {
+  for (const raw of events) {
+    // A bot has no login of its own: the host writes the event, and carries the
+    // bot's uid in the payload. Only bot ids are honoured this way, so no player
+    // can act on another player's behalf.
+    const asUid = typeof raw.payload?.asUid === 'string' ? raw.payload.asUid : '';
+    const event = asUid.startsWith('bot:') ? { ...raw, actorUid: asUid } : raw;
     switch (event.type) {
       case 'multi/created':
         hostUid = event.actorUid;
