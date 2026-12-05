@@ -77,7 +77,8 @@
           if (!repository) return;
           await repository.append(move ? move.type : 'multi/passed', move ? move.payload : {});
         } catch {
-          /* agar event fail ho to agla turn phir try karega */
+          // event fail hua to wahi turn dobara try karega
+          lastBotTurn = '';
         }
       })();
     }, 700);
@@ -275,6 +276,14 @@
       setTimeout(() => { coinDelta = null; }, 1100);
     }
     lastCoins = coins;
+  });
+
+  // watchdog: kisi bhi wajah se trigger chhoot jaye to bhi bot chalta rahe
+  onMount(() => {
+    const timer = setInterval(() => {
+      if (lobby) maybePlayBot(lobby);
+    }, 1200);
+    return () => clearInterval(timer);
   });
 
   onMount(async () => {
