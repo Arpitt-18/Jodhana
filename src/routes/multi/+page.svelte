@@ -13,6 +13,7 @@
     priceTier,
     scoreOf,
     handValue,
+    canSell,
     PRICES,
     DALAL_FEE,
     GOOD_ORDER,
@@ -23,6 +24,7 @@
   import { artFile, MODE_NAMES } from '$lib/config';
   import { doc, setDoc } from 'firebase/firestore';
   import { buildTelemetry, countEvent, emptyCounters } from '$lib/telemetry';
+  import { BOTS, botMove, botName, botUid, isBotUid, type BotId } from '$lib/multi/bots';
 
   const KIND_NAMES: Record<MultiKind, string> = {
     diamond: 'सोना',
@@ -53,6 +55,41 @@
   let countedGame = -1;
   let gameStartedAt = 0;
   let firestoreDb: Parameters<typeof createGameRepository>[0] | null = null;
+
+  let lastBotTurn = '';
+  let botThinking = false;
+
+  async function addBot(id: BotId) {
+    if (busy || !repository) return;
+    busy = true;
+    await repository.append('multi/bot-added', { botId: id, name: botName(id) });
+    busy = false;
+  }
+
+  const hasMove = $derived.by(() => {
+    if (!state || !me || !myTurn) return true;
+    const affordable = state.bazaar.some(
+      (card) => card.kind !== 'ghee' && priceOf(state, card.kind) <= me.coins
+    );
+    const sellable = me.hand.some(
+      (card) => card.kind !== 'ghee' && canSell(state, uid, card.kind, [card.id])
+    );
+    const ghee = me.hand.some((card) => card.kind === 'ghee');
+    return affordable || sellable || ghee;
+  });
+
+  async function passTurnAction() {
+    if (busy || !myTurn) return;
+    busy = true;
+    await repository!.append('multi/passed', {});
+    busy = false;
+  }
+
+  function sealsFor(uidOf: string): number {
+    const past = (lobby?.history ?? []).filter((game) => game.winnerUid === uidOf).length;
+    const now = state?.winnerUid === uidOf ? 1 : 0;
+    return past + now;
+  }
 
   function roomTotal(uidOf: string): number {
     const past = (lobby?.history ?? []).reduce(
@@ -214,6 +251,27 @@
       setTimeout(() => { coinDelta = null; }, 1100);
     }
     lastCoins = coins;
+  });
+
+  $effect(() => {
+    const board = state;
+    if (!board || board.finished || !lobby || lobby.hostUid !== uid) return;
+    const turn = currentUid(board);
+    if (!turn || !isBotUid(turn) || botThinking) return;
+    const key = `${board.gameIndex}:${board.round}:${board.turnIndex}`;
+    if (lastBotTurn === key) return;
+    lastBotTurn = key;
+    botThinking = true;
+    const move = botMove(board, turn);
+    setTimeout(async () => {
+      try {
+        if (!repository) return;
+        if (move) await repository.append(move.type, move.payload);
+        else await repository.append('multi/passed', {});
+      } finally {
+        botThinking = false;
+      }
+    }, 700);
   });
 
   onMount(async () => {
@@ -419,6 +477,24 @@
           <li><img src={cardImg('cloth')} alt="" /><span>सबसे ज़्यादा कार्ड पहले</span></li>
         </ul>
       </aside>
+      {#if lobby.hostUid === uid && !lobby.started}
+        <div class="bots">
+          <p class="bots-head">बॉट जोड़ें</p>
+          <div class="bot-row">
+            {#each BOTS as bot (bot.id)}
+              <button
+                class="bot-chip"
+                type="button"
+                title={bot.blurb}
+                disabled={busy || lobby.seats.length >= 4 || lobby.seats.some((seat) => seat.uid === botUid(bot.id))}
+                onclick={() => addBot(bot.id)}
+              >
+                {bot.name}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
       <ul class="seats">
         {#each lobby.seats as seat}<li>{seat.name}</li>{/each}
       </ul>
@@ -441,15 +517,22 @@
           </span>
           <p>
             <strong>{state.players.find((player) => player.uid === state.winnerUid)?.name ?? ''}</strong>
-            को राव जोधा ने मुहर जोधा री से सम्मानित किया
+            को उम्मेद सिंह जी ने मुहर जोधा री से सम्मानित किया!
           </p>
         </div>
         <p class="wait">{state.maxRounds} दौर पूरे हुए</p>
         {#each [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid)) as player (player.uid)}
           <div class="hand-row" class:winner={state.winnerUid === player.uid}>
-            <span>
+            <span class="name-line">
               {player.name}
               {#if state.winnerUid === player.uid}<strong> · विजेता</strong>{/if}
+              {#if sealsFor(player.uid) > 0}
+                <span class="seals">
+                  {#each Array(sealsFor(player.uid)) as _, i (i)}
+                    <img src={sealImg} alt="मुहर" />
+                  {/each}
+                </span>
+              {/if}
             </span>
             <strong class="score-detail">
               <span class="stat"><img src={coinImg} alt="सिक्के" />{player.coins}</span>
@@ -562,6 +645,12 @@
           <button disabled={busy || !canBarter} onclick={doBarter}>
             {canBarter ? 'घी से व्यापार करें' : `${barterTargets.length}/${gheePicked.length} चुने`}
           </button>
+        </div>
+      {/if}
+      {#if myTurn && !hasMove}
+        <div class="buybar">
+          <span>कोई चाल नहीं बची</span>
+          <button disabled={busy} onclick={passTurnAction}>चाल छोड़ें</button>
         </div>
       {/if}
       {#if myTurn}
@@ -738,12 +827,30 @@
                 border: 3px solid var(--brass); display: block;
                 box-shadow: 0 0.4rem 1rem rgb(120 80 20 / 25%);
                 animation: seal-in 620ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
-  .sheen { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
-           background: conic-gradient(from 0deg, transparent 0 62%,
-                       rgb(255 255 255 / 72%) 76%, transparent 88%);
-           mix-blend-mode: screen; animation: seal-spin 3.8s linear infinite; }
-  @keyframes seal-spin { to { transform: rotate(360deg); } }
+  .sheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+           overflow: hidden;
+           background: linear-gradient(180deg, transparent 0 38%,
+                       rgb(255 255 255 / 78%) 50%, transparent 62%);
+           mix-blend-mode: screen; animation: seal-sweep 2.9s ease-in-out infinite; }
+  @keyframes seal-sweep {
+    0% { transform: translateY(-115%); opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translateY(115%); opacity: 0; }
+  }
   .replay { margin-top: 0.9rem; }
+  .bots { margin: 0.6rem 0 0.8rem; }
+  .bots-head { margin: 0 0 0.35rem; font-size: 0.85rem; opacity: 0.8; }
+  .bot-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .bot-chip { padding: 0.3rem 0.7rem; border-radius: 99rem; border: 1px solid var(--line);
+              background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem;
+              cursor: pointer; }
+  .bot-chip:disabled { opacity: 0.4; cursor: not-allowed; }
+  .bot-chip:hover:not(:disabled) { border-color: var(--brass); }
+  .name-line { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+  .seals { display: inline-flex; gap: 0.15rem; }
+  .seals img { width: 1.25rem; height: 1.25rem; border-radius: 50%; object-fit: cover;
+               border: 1px solid var(--brass); }
   .room-head { margin: 1.2rem 0 0.5rem; font-size: 1.05rem; }
   .room-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
   .room-table th, .room-table td { border-bottom: 1px solid var(--line);

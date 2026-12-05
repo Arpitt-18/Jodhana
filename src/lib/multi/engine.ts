@@ -324,6 +324,15 @@ export function barterGhee(
   return next;
 }
 
+/** No legal move? Give the turn up so the table never freezes. */
+export function passTurn(state: MultiState, uid: string): MultiState {
+  if (currentUid(state) !== uid) return state;
+  const next = clone(state);
+  next.log.push(`${playerOf(next, uid)?.name ?? ''} ने चाल छोड़ी`);
+  advanceTurn(next);
+  return next;
+}
+
 export function sell(
   state: MultiState,
   uid: string,
@@ -473,6 +482,9 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
       case 'multi/joined':
         addSeat(event.actorUid, event.payload.name);
         break;
+      case 'multi/bot-added':
+        addSeat(`bot:${String(event.payload.botId)}`, event.payload.name);
+        break;
       case 'multi/started':
         if (!state && seats.length >= 2 && seats.length <= 4) {
           const rounds = Number(event.payload.rounds ?? 12);
@@ -506,6 +518,9 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
         state = buy(state, event.actorUid, ids);
         break;
       }
+      case 'multi/passed':
+        if (state) state = passTurn(state, event.actorUid);
+        break;
       case 'multi/bartered':
         if (state) {
           const ids = Array.isArray(event.payload.cardIds)
