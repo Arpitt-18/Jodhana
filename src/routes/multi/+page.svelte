@@ -25,6 +25,7 @@
   import { doc, setDoc } from 'firebase/firestore';
   import { buildTelemetry, countEvent, emptyCounters } from '$lib/telemetry';
   import { BOTS, botMove, botName, botUid, isBotUid, type BotId } from '$lib/multi/bots';
+  import { arm, play } from '$lib/sound';
 
   const KIND_NAMES: Record<MultiKind, string> = {
     diamond: 'सोना',
@@ -57,6 +58,7 @@
   let firestoreDb: Parameters<typeof createGameRepository>[0] | null = null;
 
   let lastBotTurn = '';
+  let finishChime = false;
   let botDebug = $state({ turn: '—', host: '—', key: '—', sent: 0, error: '' });
 
   /** Bot ki chaal: naya state aate hi, sirf host ka client. */
@@ -215,6 +217,7 @@
     const barterKinds = barterTargets.map(
       (id) => state?.bazaar.find((card) => card.id === id)?.kind ?? 'ghee'
     );
+    play('ghee');
     await repository!.append('multi/bartered', { cardIds: [...barterTargets], kinds: barterKinds });
     gheePicked = [];
     barterTargets = [];
@@ -291,6 +294,12 @@
 
   // watchdog: kisi bhi wajah se trigger chhoot jaye to bhi bot chalta rahe
   onMount(() => {
+    const wake = () => arm();
+    window.addEventListener('pointerdown', wake, { once: true });
+    window.addEventListener('keydown', wake, { once: true });
+  });
+
+  onMount(() => {
     const timer = setInterval(() => {
       if (lobby) maybePlayBot(lobby);
     }, 1200);
@@ -345,6 +354,11 @@
           telemetrySent = false;
           gameStartedAt = Date.now();
         }
+        if (lobby.state?.finished && !finishChime) {
+          finishChime = true;
+          play('win', 0.6);
+        }
+        if (lobby.state && !lobby.state.finished) finishChime = false;
         if (lobby.state?.finished && lobby.hostUid === uid) {
           void sendTelemetry(id, lobby.state);
         }
@@ -410,6 +424,7 @@
     const boughtKinds = picked.map(
       (id) => state?.bazaar.find((card) => card.id === id)?.kind ?? 'ghee'
     );
+    play('card');
     await repository!.append('multi/bought', { cardIds: [...picked], kinds: boughtKinds });
     picked = [];
     busy = false;
@@ -436,6 +451,7 @@
     lastSoldKind = kind;
     sellingOut = [...selling];
     await new Promise((resolve) => setTimeout(resolve, 320));
+    play('coin');
     await repository!.append('multi/sold', { kind, cardIds: [...selling] });
     sellingOut = [];
     selling = [];

@@ -3,13 +3,30 @@
   import { goto } from '$app/navigation';
   import { assets as assetBase } from '$app/paths';
   import { MODE_NAMES } from '$lib/config';
+  import { arm, isMuted, play, toggleMuted } from '$lib/sound';
   import { isRoomCode, normalizeRoomCode } from '$lib/room-code';
 
   let dark = $state(false);
+  let muted = $state(false);
 
   onMount(() => {
     dark = document.documentElement.dataset.theme === 'dark';
+    muted = isMuted();
+
+    // the browser won't let us make a sound until the visitor touches the page
+    const start = () => {
+      arm();
+      play('home', 0.4);
+      window.removeEventListener('pointerdown', start);
+      window.removeEventListener('keydown', start);
+    };
+    window.addEventListener('pointerdown', start, { once: true });
+    window.addEventListener('keydown', start, { once: true });
   });
+
+  function toggleSound() {
+    muted = toggleMuted();
+  }
 
   function toggleTheme() {
     dark = !dark;
@@ -43,6 +60,10 @@
 <svelte:head>
   <title>{MODE_NAMES.bazaar}</title>
 </svelte:head>
+
+<button class="theme-toggle sound" type="button" aria-pressed={muted} onclick={toggleSound}>
+  {muted ? '🔇' : '🔊'}
+</button>
 
 <button
   class="theme-toggle"
@@ -131,6 +152,7 @@
     backdrop-filter: blur(6px);
   }
 
+  .theme-toggle.sound { inset-inline-end: 8.5rem; padding: 0.45rem 0.7rem; }
   .theme-toggle:hover {
     border-color: var(--brass);
   }
