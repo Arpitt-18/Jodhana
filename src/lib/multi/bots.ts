@@ -151,12 +151,47 @@ function barterTarget(state: MultiState, uid: string, id: BotId): MultiCard | nu
   return [...goods].sort((a, b) => priceOf(state, b.kind) - priceOf(state, a.kind))[0];
 }
 
+/**
+ * How often a bot ignores its own plan and does something legal but arbitrary.
+ * Bots that play their style perfectly feel mechanical and are far too strong
+ * against a table of people; a fifth of the time they improvise.
+ */
+const NOISE = 0.2;
+
+/** Any legal move, picked at random. */
+function randomLegalMove(state: MultiState, uid: string): BotMove | null {
+  const player = playerOf(state, uid);
+  if (!player) return null;
+
+  const moves: BotMove[] = [];
+  for (const card of state.bazaar) {
+    if (priceOf(state, card.kind) <= player.coins) moves.push(buyMove([card]));
+  }
+  for (const [kind, cards] of byKind(state, uid)) {
+    if (kind === 'ghee') continue;
+    if (canSell(state, uid, kind, [cards[0].id])) moves.push(sellMove(state, uid, kind, [cards[0].id]));
+  }
+  if (gheeInHand(state, uid)) {
+    for (const card of state.bazaar) {
+      if (card.kind !== 'ghee') moves.push(barterMove(card));
+    }
+  }
+
+  if (moves.length === 0) return null;
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
 /** One decision for the bot whose turn it is, or a pass when nothing is legal. */
 export function botMove(state: MultiState, uid: string): BotMove | null {
   if (currentUid(state) !== uid) return null;
   const id = uid.slice(4) as BotId;
   const player = playerOf(state, uid);
   if (!player) return null;
+
+  if (Math.random() < NOISE) {
+    const wild = randomLegalMove(state, uid);
+    if (wild) return wild;
+  }
 
   const sell = dearPair(state, uid);
   const hasGhee = gheeInHand(state, uid);

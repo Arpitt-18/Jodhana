@@ -57,7 +57,31 @@
   let firestoreDb: Parameters<typeof createGameRepository>[0] | null = null;
 
   let lastBotTurn = '';
-  let botThinking = false;
+
+  /** Bot ki chaal: naya state aate hi, sirf host ka client. */
+  function maybePlayBot(next: MultiLobby) {
+    const board = next.state;
+    if (!board || board.finished) return;
+    if (next.hostUid !== uid) return;
+    const turn = currentUid(board);
+    if (!turn || !isBotUid(turn)) return;
+
+    const key = `${board.gameIndex}:${board.round}:${board.turnIndex}:${turn}`;
+    if (lastBotTurn === key) return;
+    lastBotTurn = key;
+
+    const move = botMove(board, turn);
+    setTimeout(() => {
+      void (async () => {
+        try {
+          if (!repository) return;
+          await repository.append(move ? move.type : 'multi/passed', move ? move.payload : {});
+        } catch {
+          /* agar event fail ho to agla turn phir try karega */
+        }
+      })();
+    }, 700);
+  }
 
   async function addBot(id: BotId) {
     if (busy || !repository) return;
@@ -253,27 +277,6 @@
     lastCoins = coins;
   });
 
-  $effect(() => {
-    const board = state;
-    if (!board || board.finished || !lobby || lobby.hostUid !== uid) return;
-    const turn = currentUid(board);
-    if (!turn || !isBotUid(turn) || botThinking) return;
-    const key = `${board.gameIndex}:${board.round}:${board.turnIndex}`;
-    if (lastBotTurn === key) return;
-    lastBotTurn = key;
-    botThinking = true;
-    const move = botMove(board, turn);
-    setTimeout(async () => {
-      try {
-        if (!repository) return;
-        if (move) await repository.append(move.type, move.payload);
-        else await repository.append('multi/passed', {});
-      } finally {
-        botThinking = false;
-      }
-    }, 700);
-  });
-
   onMount(async () => {
     try {
       const services = await initializeFirebase();
@@ -314,6 +317,7 @@
           if (!gameStartedAt && event.type === 'multi/started') gameStartedAt = Date.now();
         }
         lobby = reduceMulti(id, events.map((e) => ({ type: e.type, payload: e.payload, actorUid: e.actorUid })));
+        if (lobby) maybePlayBot(lobby);
         // a replay starts a new game: fresh counters, fresh telemetry
         if (lobby.state && lobby.state.gameIndex !== countedGame) {
           countedGame = lobby.state.gameIndex;
@@ -513,7 +517,6 @@
         <div class="honour">
           <span class="seal">
             <img src={sealImg} alt="" aria-hidden="true" />
-            <span class="sheen" aria-hidden="true"></span>
           </span>
           <p>
             <strong>{state.players.find((player) => player.uid === state.winnerUid)?.name ?? ''}</strong>
@@ -826,17 +829,16 @@
   .honour img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
                 border: 3px solid var(--brass); display: block;
                 box-shadow: 0 0.4rem 1rem rgb(120 80 20 / 25%);
-                animation: seal-in 620ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
-  .sheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-           overflow: hidden;
-           background: linear-gradient(180deg, transparent 0 38%,
-                       rgb(255 255 255 / 78%) 50%, transparent 62%);
-           mix-blend-mode: screen; animation: seal-sweep 2.9s ease-in-out infinite; }
-  @keyframes seal-sweep {
-    0% { transform: translateY(-115%); opacity: 0; }
-    15% { opacity: 1; }
-    85% { opacity: 1; }
-    100% { transform: translateY(115%); opacity: 0; }
+                animation:
+                  seal-in 620ms cubic-bezier(0.2, 0.9, 0.25, 1) both,
+                  seal-glow 3.4s ease-in-out 700ms infinite; }
+  @keyframes seal-glow {
+    0%, 100% { box-shadow: 0 0.4rem 1rem rgb(120 80 20 / 25%); }
+    50% {
+      box-shadow:
+        0 0.4rem 1.5rem rgb(201 162 39 / 55%),
+        0 0 0 0.4rem rgb(201 162 39 / 12%);
+    }
   }
   .replay { margin-top: 0.9rem; }
   .bots { margin: 0.6rem 0 0.8rem; }
