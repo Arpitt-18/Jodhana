@@ -13,6 +13,15 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // one anonymous record per finished game, written by its host.
+    // Client reads are closed: read them in the Firebase console instead.
+    match /telemetry/{gameId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow read: if false;
+      allow update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

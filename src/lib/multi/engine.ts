@@ -76,9 +76,9 @@ export const SETUP: Record<
   number,
   { coins: number; initial: number; refillTo: number; cap: number; handEach: number }
 > = {
-  2: { coins: 26, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
-  3: { coins: 24, initial: 5, refillTo: 8, cap: 10, handEach: 2 },
-  4: { coins: 18, initial: 5, refillTo: 8, cap: 10, handEach: 2 }
+  2: { coins: 26, initial: 4, refillTo: 8, cap: 10, handEach: 2 },
+  3: { coins: 24, initial: 4, refillTo: 8, cap: 10, handEach: 2 },
+  4: { coins: 18, initial: 4, refillTo: 8, cap: 10, handEach: 2 }
 };
 
 /**
@@ -170,10 +170,24 @@ export function currentUid(state: MultiState): string | null {
 }
 
 /** What the goods still in hand are worth at today's prices. */
+/**
+ * Unsold goods score by how many of that good you hold: three or more is a glut,
+ * so it scores at bhaav; fewer scores at mahanga. Ghee never scores.
+ */
 export function handValue(state: MultiState, uid: string): number {
   const player = playerOf(state, uid);
   if (!player) return 0;
-  return player.hand.reduce((sum, card) => sum + priceOf(state, card.kind), 0);
+  const counts: Record<string, number> = {};
+  for (const card of player.hand) {
+    if (card.kind === 'ghee') continue;
+    counts[card.kind] = (counts[card.kind] ?? 0) + 1;
+  }
+  let total = 0;
+  for (const card of player.hand) {
+    if (card.kind === 'ghee') continue;
+    total += counts[card.kind] >= 3 ? PRICES[card.kind][0] : PRICES[card.kind][1];
+  }
+  return total;
 }
 
 /** Final score: coins + the market value of unsold goods + the pot majority. */
@@ -183,11 +197,11 @@ export function scoreOf(state: MultiState, uid: string): number {
   return player.coins + handValue(state, uid);
 }
 
-/** Turn order for a round: fewest goods cards first, then fewest coins. */
+/** Turn order for a round: most goods cards first, then fewest coins. */
 function orderForRound(players: MultiPlayer[], seats: string[]): string[] {
   return [...players]
     .sort((a, b) => {
-      const cards = goodsCount(a) - goodsCount(b);
+      const cards = goodsCount(b) - goodsCount(a);
       if (cards !== 0) return cards;
       const coins = a.coins - b.coins;
       if (coins !== 0) return coins;
@@ -198,7 +212,13 @@ function orderForRound(players: MultiPlayer[], seats: string[]): string[] {
 
 function finish(state: MultiState): void {
   state.finished = true;
-  const best = [...state.players].sort((a, b) => scoreOf(state, b.uid) - scoreOf(state, a.uid));
+  const best = [...state.players].sort((a, b) => {
+    const score = scoreOf(state, b.uid) - scoreOf(state, a.uid);
+    if (score !== 0) return score;
+    // a tie on score breaks to whoever is holding more coin, then more goods
+    if (a.coins !== b.coins) return b.coins - a.coins;
+    return goodsCount(b) - goodsCount(a);
+  });
   state.winnerUid = best[0]?.uid ?? null;
 }
 
@@ -375,6 +395,17 @@ export function createGame(
     log: []
   };
   state.turnOrder = orderForRound(state.players, seats.map((seat) => seat.uid));
+  // the dealer rotates: the opening seat is picked from the room code, so the
+  // same player does not always sit first
+  {
+    const base = state.turnOrder;
+    let hash = 0;
+    for (let i = 0; i < gameId.length; i += 1) {
+      hash = (hash * 31 + gameId.charCodeAt(i)) >>> 0;
+    }
+    const shift = base.length > 0 ? hash % base.length : 0;
+    state.turnOrder = base.slice(shift).concat(base.slice(0, shift));
+  }
   return state;
 }
 

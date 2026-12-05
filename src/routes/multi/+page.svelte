@@ -21,6 +21,8 @@
     type MultiLobby
   } from '$lib/multi/engine';
   import { artFile, MODE_NAMES } from '$lib/config';
+  import { doc, setDoc } from 'firebase/firestore';
+  import { buildTelemetry, countEvent, emptyCounters } from '$lib/telemetry';
 
   const KIND_NAMES: Record<MultiKind, string> = {
     diamond: 'सोना',
@@ -43,6 +45,26 @@
   let repository: GameRepository | null = null;
 
   const ROUNDS = 12;
+
+  // anonymous telemetry: one record per finished game, written by the host
+  const seenEvents = new Set<string>();
+  let counters = emptyCounters();
+  let telemetrySent = false;
+  let gameStartedAt = 0;
+  let firestoreDb: Parameters<typeof createGameRepository>[0] | null = null;
+
+  async function sendTelemetry(gameId: string, gameState: Parameters<typeof buildTelemetry>[0]) {
+    if (telemetrySent || !firestoreDb || !uid) return;
+    telemetrySent = true;
+    try {
+      await setDoc(
+        doc(firestoreDb, 'telemetry', `${gameId}-${Date.now()}`),
+        buildTelemetry(gameState, uid, counters, gameStartedAt)
+      );
+    } catch {
+      /* telemetry must never break a game */
+    }
+  }
 
   // artwork
   const coinImg = `${assetBase}/components/coin.webp`;
@@ -101,7 +123,10 @@
   async function doBarter() {
     if (busy || !myTurn || !canBarter) return;
     busy = true;
-    await repository!.append('multi/bartered', { cardIds: [...barterTargets] });
+    const barterKinds = barterTargets.map(
+      (id) => state?.bazaar.find((card) => card.id === id)?.kind ?? 'ghee'
+    );
+    await repository!.append('multi/bartered', { cardIds: [...barterTargets], kinds: barterKinds });
     gheePicked = [];
     barterTargets = [];
     busy = false;
@@ -205,9 +230,19 @@
   async function attach(id: string, db: Parameters<typeof createGameRepository>[0]) {
     if (!uid) throw new Error('साइन-इन नहीं हो सका');
     repository = createGameRepository(db, id, uid);
+    firestoreDb = db;
     repository.subscribe(
       (events) => {
+        for (const event of events) {
+          if (seenEvents.has(event.id)) continue;
+          seenEvents.add(event.id);
+          countEvent(counters, event.type, event.payload as Record<string, unknown>);
+          if (!gameStartedAt && event.type === 'multi/started') gameStartedAt = Date.now();
+        }
         lobby = reduceMulti(id, events.map((e) => ({ type: e.type, payload: e.payload, actorUid: e.actorUid })));
+        if (lobby.state?.finished && lobby.hostUid === uid) {
+          void sendTelemetry(id, lobby.state);
+        }
       },
       (cause) => { error = cause.message; },
       (next) => { status = next === 'synced' ? '' : next === 'offline' ? 'ऑफ़लाइन' : 'समकालिक…'; }
@@ -267,7 +302,10 @@
   async function buyPicked() {
     if (busy || !myTurn || picked.length === 0) return;
     busy = true;
-    await repository!.append('multi/bought', { cardIds: [...picked] });
+    const boughtKinds = picked.map(
+      (id) => state?.bazaar.find((card) => card.id === id)?.kind ?? 'ghee'
+    );
+    await repository!.append('multi/bought', { cardIds: [...picked], kinds: boughtKinds });
     picked = [];
     busy = false;
   }
@@ -355,6 +393,7 @@
           <li><img src={cardImg('leather')} alt="" /><span>एक चाल, एक काम</span></li>
           <li><img src={gheeImg} alt="" /><span>घी = एक कार्ड</span></li>
           <li><img src={cardImg('card-back')} alt="" /><span>12 दौर, फिर अंक</span></li>
+          <li><img src={cardImg('cloth')} alt="" /><span>सबसे ज़्यादा कार्ड पहले</span></li>
         </ul>
       </aside>
       <ul class="seats">
@@ -420,9 +459,17 @@
 
     <section class="panel">
       <h2>बाज़ार</h2>
-      <div class="gaddi" aria-hidden="true"></div>
       {#key state.round}
       <div class="bazaar">
+        <div class="deck" aria-label={`गद्दी में ${state.deck.length} कार्ड`}>
+          <div class="deck-stack">
+            <img class="deck-card" src={`${assetBase}/components/card-back.webp`} alt="" />
+            <img class="deck-card" src={`${assetBase}/components/card-back.webp`} alt="" />
+            <img class="deck-card" src={`${assetBase}/components/card-back.webp`} alt="" />
+          </div>
+          <span class="deck-count">{state.deck.length}</span>
+          <span class="deck-label">गद्दी</span>
+        </div>
         {#each state.bazaar as card, i (card.id)}
           <button
             class="card"
@@ -561,19 +608,25 @@
   .card { display: grid; gap: 0.15rem; justify-items: center; padding: 0.4rem;
           border: 1px solid var(--line); border-radius: var(--radius-sm);
           background: var(--paper); color: var(--ink); cursor: pointer; }
+  .deck { display: grid; justify-items: center; gap: 0.15rem; padding: 0.4rem 0.4rem 0.4rem 0.15rem; }
+  .deck-stack { position: relative; width: 100%; aspect-ratio: 1; }
+  .deck-card { position: absolute; inset: 0; width: 100%; height: 100%;
+               object-fit: cover; border-radius: 4px; border: 1px solid var(--line);
+               box-shadow: 0 2px 6px rgb(30 63 102 / 22%); }
+  .deck-card:nth-child(1) { transform: translate(0, 0); }
+  .deck-card:nth-child(2) { transform: translate(-3px, -3px); }
+  .deck-card:nth-child(3) { transform: translate(-6px, -6px); }
+  .deck-stack { animation: deck-settle 520ms cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+  @keyframes deck-settle {
+    0% { transform: scale(0.86) rotate(-4deg); opacity: 0.4; }
+    60% { transform: scale(1.04) rotate(1deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+  }
+  .deck-count { font-size: 0.95rem; font-weight: 700; color: var(--indigo); }
+  .deck-label { font-size: 0.78rem; opacity: 0.75; }
   .card:disabled { opacity: 0.55; cursor: not-allowed; }
   .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
   .card .name { font-size: 1.02rem; font-weight: 600; margin-top: 0.15rem; }
-  .gaddi { height: 0.85rem; margin: 0 0 0.5rem; border-radius: 99rem;
-           background:
-             repeating-linear-gradient(90deg, #b3261e 0 6px, #8d1c16 6px 12px),
-             #8d1c16;
-           opacity: 0.75; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
-           animation: gaddi-roll 520ms ease-out both; }
-  @keyframes gaddi-roll {
-    from { transform: scaleX(0.2); opacity: 0; }
-    to { transform: scaleX(1); opacity: 0.75; }
-  }
   .bazaar .card { animation: deal-in 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
                   animation-delay: calc(var(--i, 0) * 45ms); }
   @keyframes deal-in {

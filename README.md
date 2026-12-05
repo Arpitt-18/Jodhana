@@ -94,7 +94,7 @@ Devanagari comes from `@fontsource/mukta` (body) and
 ## नियम / Rules, briefly
 
 - **Setup:** 2 players → 26 coins each. 3 players → 24. 4 players → 18. Everyone
-  gets 2 cards, and the bazaar opens with 5.
+  gets 2 cards, and the bazaar opens with 4.
 - **Prices:** each good has two prices, भाव and महँगा. Three copies in the
   bazaar make a good cheap; fewer make it dear.
 - **Buy:** any number of cards in one action, each at the price shown.
@@ -106,7 +106,10 @@ Devanagari comes from `@fontsource/mukta` (body) and
 - **Round:** everyone acts once. Then the whole bazaar goes back into the deck,
   the deck is reshuffled, and 8 fresh cards come out.
 - **End:** after 12 rounds. Every game is the same length.
-- **Score:** coins, plus the market value of the goods still in your hand.
+- **Score:** coins, plus what your unsold goods are worth. Three or more of the
+  same good counts at bhaav; fewer counts at mahanga.
+- **Turn order:** the player holding the most goods cards goes first, ties broken
+  by fewest coins.
 
 The whole engine is in `src/lib/multi/engine.ts` and is pure: the same event
 list always reduces to the same state, and the deck is shuffled from a seed
@@ -164,3 +167,42 @@ changed hands.
 ```bash
 node scripts/simulate.mjs 500          # 500 games of 12 rounds
 ```
+
+---
+
+## खेल का डेटा / Game telemetry
+
+Every finished game writes one anonymous record to `telemetry/{gameId}`. The
+host's client writes it once, when the game ends; nothing is written during
+play, and a failed write never disturbs the game.
+
+What a record holds:
+
+| Field | Meaning |
+| --- | --- |
+| `players`, `rounds`, `roundReached` | table size and how far it got |
+| `durationMs` | start of the game to the final whistle |
+| `seats[]` | per seat: `score`, `coins`, `hand`, `cards`, `ghee`, and the first 8 characters of the anonymous uid |
+| `winnerSeat`, `margin`, `tie` | who won and by how much |
+| `actions` | count per event type |
+| `goods` | per good: `bought`, `sold`, `bartered` |
+| `dalalPaid` | total commission paid |
+
+No name, email or password is stored. The uid is the anonymous Firebase id,
+truncated to eight characters, which is enough to spot a repeat player across
+games but does not identify anyone.
+
+**Reading it.** Client reads are closed by design, so open the Firebase console
+and look at the `telemetry` collection. To analyse a batch, export it as JSON
+and run:
+
+```bash
+node scripts/telemetry-report.mjs telemetry.json
+```
+
+The report prints games, duration, winner score, margin, ties, actions per
+game, per-good movement, seat win rates and first-seat advantage.
+
+**Publishing the rules.** The `telemetry` block in `firestore.rules` must be
+published in the console before records will save; until then the write is
+denied and silently dropped.
