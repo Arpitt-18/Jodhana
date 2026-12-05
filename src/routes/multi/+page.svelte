@@ -622,7 +622,7 @@
     60% { transform: scale(1.04) rotate(1deg); opacity: 1; }
     100% { transform: scale(1) rotate(0); opacity: 1; }
   }
-  .deck-count { font-size: 0.95rem; font-weight: 700; color: var(--indigo); }
+  .deck-count { font-size: 0.95rem; font-weight: 700; color: var(--ink); }
   .deck-label { font-size: 0.78rem; opacity: 0.75; }
   .card:disabled { opacity: 0.55; cursor: not-allowed; }
   .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
@@ -750,14 +750,15 @@
                    font-size: 0.9rem; line-height: 1.35; }
   .rules-mini img { width: 1.9rem; height: 1.9rem; border-radius: 6px; object-fit: cover; flex: 0 0 auto; }
   .end-mode { display: grid; gap: 0.2rem; font-size: 0.82rem; margin: 0.4rem 0; }
-  .card.picked { outline: 3px solid var(--bandhani); background: #fff2f7; }
+  .card.picked { outline: 3px solid var(--bandhani); outline-offset: 1px;
+                 background: var(--surface); color: var(--ink); }
   .buybar { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
             margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); font-size: 0.85rem; }
   .hand-stacks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
                  gap: 0.9rem 0.6rem; padding: 0.4rem 0 0.2rem; }
   .stack { display: grid; justify-items: center; gap: 0.28rem; }
   .stack-count { font-size: 1.45rem; font-weight: 800; line-height: 1;
-                 color: var(--indigo); letter-spacing: 0.01em; }
+                 color: var(--ink); letter-spacing: 0.01em; }
   .stack-cards { position: relative;
                  width: calc(7rem + (var(--n, 1) - 1) * 1.15rem);
                  height: calc(7rem + (var(--n, 1) - 1) * 0.45rem); }
