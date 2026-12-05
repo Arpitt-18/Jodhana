@@ -36,6 +36,8 @@ export interface MultiState {
   finished: boolean;
   endMode: EndMode;
   maxRounds: number;
+  /** which game this is inside the room: 0 for the first, 1 after a replay */
+  gameIndex: number;
   capacity: number;
   refillTo: number;
   players: MultiPlayer[];
@@ -353,10 +355,12 @@ export function sell(
 export function createGame(
   gameId: string,
   seats: { uid: string; name: string }[],
-  options: { rounds?: number } = {}
+  options: { rounds?: number; gameIndex?: number } = {}
 ): MultiState {
   const setup = SETUP[seats.length] ?? SETUP[3];
-  const deck = buildDeck(gameId);
+  const gameIndex = options.gameIndex ?? 0;
+  // every replay in the same room deals a different deck
+  const deck = buildDeck(gameIndex > 0 ? `${gameId}#${gameIndex}` : gameId);
   const players: MultiPlayer[] = seats.map((seat) => ({
     uid: seat.uid,
     name: seat.name,
@@ -383,6 +387,7 @@ export function createGame(
     finished: false,
     endMode: 'rounds',
     maxRounds: options.rounds ?? 12,
+    gameIndex,
     capacity: setup.cap,
     refillTo: setup.refillTo,
     players,
@@ -427,12 +432,20 @@ export interface MultiEvent {
   actorUid: string;
 }
 
+export interface RoomGameResult {
+  index: number;
+  winnerUid: string | null;
+  scores: { uid: string; name: string; score: number }[];
+}
+
 export interface MultiLobby {
   gameId: string;
   hostUid: string | null;
   seats: { uid: string; name: string }[];
   started: boolean;
   state: MultiState | null;
+  /** every finished game in this room, oldest first */
+  history: RoomGameResult[];
 }
 
 /**
@@ -441,6 +454,7 @@ export interface MultiLobby {
  */
 export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
   const seats: { uid: string; name: string }[] = [];
+  const history: RoomGameResult[] = [];
   let hostUid: string | null = null;
   let state: MultiState | null = null;
 
@@ -463,6 +477,23 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
         if (!state && seats.length >= 2 && seats.length <= 4) {
           const rounds = Number(event.payload.rounds ?? 12);
           state = createGame(gameId, seats, { rounds });
+        }
+        break;
+      case 'multi/restarted':
+        if (state && state.finished && seats.length >= 2 && seats.length <= 4) {
+          history.push({
+            index: state.gameIndex,
+            winnerUid: state.winnerUid,
+            scores: state.players.map((player) => ({
+              uid: player.uid,
+              name: player.name,
+              score: scoreOf(state!, player.uid)
+            }))
+          });
+          state = createGame(gameId, seats, {
+            rounds: state.maxRounds,
+            gameIndex: state.gameIndex + 1
+          });
         }
         break;
       case 'multi/bought': {
@@ -498,5 +529,5 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
     }
   }
 
-  return { gameId, hostUid, seats, started: Boolean(state), state };
+  return { gameId, hostUid, seats, started: Boolean(state), state, history };
 }

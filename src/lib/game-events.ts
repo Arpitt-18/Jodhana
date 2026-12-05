@@ -22,6 +22,7 @@ export type GameEventType =
   | 'multi/bought'
   | 'multi/sold'
   | 'multi/bartered'
+  | 'multi/restarted'
   | 'multi/offered'
   | 'multi/accepted'
   | 'multi/declined';

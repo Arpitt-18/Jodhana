@@ -50,8 +50,24 @@
   const seenEvents = new Set<string>();
   let counters = emptyCounters();
   let telemetrySent = false;
+  let countedGame = -1;
   let gameStartedAt = 0;
   let firestoreDb: Parameters<typeof createGameRepository>[0] | null = null;
+
+  function roomTotal(uidOf: string): number {
+    const past = (lobby?.history ?? []).reduce(
+      (sum, game) => sum + (game.scores.find((score) => score.uid === uidOf)?.score ?? 0),
+      0
+    );
+    return past + (state ? scoreOf(state, uidOf) : 0);
+  }
+
+  async function playAgain() {
+    if (busy) return;
+    busy = true;
+    await repository!.append('multi/restarted', {});
+    busy = false;
+  }
 
   async function sendTelemetry(gameId: string, gameState: Parameters<typeof buildTelemetry>[0]) {
     if (telemetrySent || !firestoreDb || !uid) return;
@@ -240,6 +256,13 @@
           if (!gameStartedAt && event.type === 'multi/started') gameStartedAt = Date.now();
         }
         lobby = reduceMulti(id, events.map((e) => ({ type: e.type, payload: e.payload, actorUid: e.actorUid })));
+        // a replay starts a new game: fresh counters, fresh telemetry
+        if (lobby.state && lobby.state.gameIndex !== countedGame) {
+          countedGame = lobby.state.gameIndex;
+          counters = emptyCounters();
+          telemetrySent = false;
+          gameStartedAt = Date.now();
+        }
         if (lobby.state?.finished && lobby.hostUid === uid) {
           void sendTelemetry(id, lobby.state);
         }
@@ -412,7 +435,10 @@
       <section class="panel finish">
         <h2>खेल समाप्त</h2>
         <div class="honour">
-          <img src={sealImg} alt="" aria-hidden="true" />
+          <span class="seal">
+            <img src={sealImg} alt="" aria-hidden="true" />
+            <span class="sheen" aria-hidden="true"></span>
+          </span>
           <p>
             <strong>{state.players.find((player) => player.uid === state.winnerUid)?.name ?? ''}</strong>
             को राव जोधा ने मुहर जोधा री से सम्मानित किया
@@ -432,6 +458,42 @@
             </strong>
           </div>
         {/each}
+
+        <div class="row replay">
+          {#if lobby.hostUid === uid}
+            <button disabled={busy} onclick={playAgain}>फिर खेलें</button>
+          {:else}
+            <span class="wait">मेज़बान के फिर खेलने का इंतज़ार…</span>
+          {/if}
+        </div>
+
+        {#if lobby.history.length > 0}
+          <h3 class="room-head">इस कमरे के सारे खेल</h3>
+          <table class="room-table">
+            <thead>
+              <tr>
+                <th>खिलाड़ी</th>
+                {#each lobby.history as game (game.index)}
+                  <th>खेल {game.index + 1}</th>
+                {/each}
+                <th>यह खेल</th>
+                <th>कुल</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each state.players as player (player.uid)}
+                <tr>
+                  <td>{player.name}</td>
+                  {#each lobby.history as game (game.index)}
+                    <td>{game.scores.find((score) => score.uid === player.uid)?.score ?? '—'}</td>
+                  {/each}
+                  <td>{scoreOf(state, player.uid)}</td>
+                  <td><strong>{roomTotal(player.uid)}</strong></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
       </section>
     {:else}
     <section class="bar">
@@ -670,10 +732,24 @@
             padding: 0.8rem 1rem; border-radius: var(--radius);
             background: linear-gradient(180deg, var(--surface), var(--paper));
             border: 1px solid var(--brass); }
-  .honour img { width: 6.5rem; height: 6.5rem; object-fit: cover; border-radius: 50%;
-                border: 3px solid var(--brass); flex: 0 0 auto;
+  .seal { position: relative; width: 6.5rem; height: 6.5rem; flex: 0 0 auto;
+          border-radius: 50%; }
+  .honour img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+                border: 3px solid var(--brass); display: block;
                 box-shadow: 0 0.4rem 1rem rgb(120 80 20 / 25%);
                 animation: seal-in 620ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  .sheen { position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+           background: conic-gradient(from 0deg, transparent 0 62%,
+                       rgb(255 255 255 / 72%) 76%, transparent 88%);
+           mix-blend-mode: screen; animation: seal-spin 3.8s linear infinite; }
+  @keyframes seal-spin { to { transform: rotate(360deg); } }
+  .replay { margin-top: 0.9rem; }
+  .room-head { margin: 1.2rem 0 0.5rem; font-size: 1.05rem; }
+  .room-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  .room-table th, .room-table td { border-bottom: 1px solid var(--line);
+                                   padding: 0.35rem 0.5rem; text-align: start; }
+  .room-table th { font-weight: 700; opacity: 0.8; }
+  .room-table td:last-child, .room-table th:last-child { text-align: end; }
   .honour p { margin: 0; font-size: 1.2rem; line-height: 1.55; }
   @keyframes seal-in {
     from { transform: scale(0.4) rotate(-18deg); opacity: 0; }
