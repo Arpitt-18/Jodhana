@@ -52,12 +52,12 @@ export interface MultiState {
 
 /** भाव (cheap) and महँगा (dear) price for each good. */
 export const PRICES: Record<MultiKind, [number, number]> = {
-  leather: [3, 6],    // नमकीन
-  cloth: [6, 10],     // बंधेज
-  spice: [6, 10],     // मिर्ची
-  gold: [10, 14],     // चाँदी
-  diamond: [12, 16],  // सोना
-  silver: [10, 18]    // छित्तर
+  leather: [2, 5],    // नमकीन
+  cloth: [5, 9],      // बंधेज
+  spice: [5, 9],      // मिर्ची
+  gold: [9, 13],      // चाँदी
+  diamond: [11, 15],  // सोना
+  silver: [9, 17]     // छित्तर
 };
 
 /** Deck composition: 43 goods + 6 ghee. */
@@ -413,9 +413,11 @@ export function createGame(
   // same player does not always sit first
   {
     const base = state.turnOrder;
+    // seed with the game number too, so a rematch opens with someone else
+    const openerSeed = gameIndex > 0 ? `${gameId}#${gameIndex}` : gameId;
     let hash = 0;
-    for (let i = 0; i < gameId.length; i += 1) {
-      hash = (hash * 31 + gameId.charCodeAt(i)) >>> 0;
+    for (let i = 0; i < openerSeed.length; i += 1) {
+      hash = (hash * 31 + openerSeed.charCodeAt(i)) >>> 0;
     }
     const shift = base.length > 0 ? hash % base.length : 0;
     state.turnOrder = base.slice(shift).concat(base.slice(0, shift));

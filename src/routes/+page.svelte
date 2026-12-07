@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { assets as assetBase } from '$app/paths';
   import { MODE_NAMES } from '$lib/config';
-  import { arm, isMuted, play, toggleMuted } from '$lib/sound';
+  import { arm, isMuted, startHome, stopHome, toggleMuted } from '$lib/sound';
   import { isRoomCode, normalizeRoomCode } from '$lib/room-code';
 
   let dark = $state(false);
@@ -16,7 +16,7 @@
     // the browser won't let us make a sound until the visitor touches the page
     const start = () => {
       arm();
-      play('home', 0.4);
+      startHome();
       window.removeEventListener('pointerdown', start);
       window.removeEventListener('keydown', start);
     };
@@ -24,8 +24,12 @@
     window.addEventListener('keydown', start, { once: true });
   });
 
+  // the music belongs to this page only
+  onDestroy(stopHome);
+
   function toggleSound() {
     muted = toggleMuted();
+    if (!muted) startHome();
   }
 
   function toggleTheme() {
@@ -38,6 +42,9 @@
       /* private mode - theme just won't persist */
     }
   }
+
+  // जोधाणा बाज़ार नियम-पुस्तिका का लिंक यहाँ डालें
+  const RULES_PDF = '';
 
   let displayName = $state('');
   let codeInput = $state('');
@@ -82,6 +89,13 @@
     <h1>{MODE_NAMES.bazaar}</h1>
     <p class="lede">सस्ता खरीदें, महँगा बेचें, और बारह दौर के बाद सबसे ज़्यादा सिक्कों के साथ उठें।</p>
 
+    <a
+      class="rules-link"
+      href={RULES_PDF || undefined}
+      aria-disabled={!RULES_PDF}
+      title="नियम-पुस्तिका (PDF)"
+    >नियम-पुस्तिका देखो (PDF)</a>
+
     <label>
       आपका नाम
       <input
@@ -111,6 +125,11 @@
     <button class="secondary" type="button" disabled={!canJoin} onclick={joinGame}>
       खेल में शामिल हों
     </button>
+    <footer class="credit">
+  Made with <a href="https://sarvam.ai" target="_blank" rel="noreferrer">Sarvam AI</a>
+  by <a href="https://aankhepoetry.in" target="_blank" rel="noreferrer">Aankhe</a>
+  (aankhepoetry.in)
+</footer>
   </section>
 </main>
 
@@ -152,10 +171,32 @@
     backdrop-filter: blur(6px);
   }
 
-  .theme-toggle.sound { inset-inline-end: 8.5rem; padding: 0.45rem 0.7rem; }
+  .rules-link {
+    display: inline-block;
+    margin: 0.2rem 0 0.5rem;
+    padding: 0.45rem 0.9rem;
+    border-radius: 99rem;
+    border: 1px dashed var(--brass);
+    background: rgb(201 162 39 / 10%);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .rules-link:hover { background: rgb(201 162 39 / 20%); }
+  .rules-link[aria-disabled='true'] { opacity: 0.55; pointer-events: none; }
+  .theme-toggle.sound { inset-inline-end: 1rem; padding: 0.45rem 0.7rem; }
   .theme-toggle:hover {
     border-color: var(--brass);
   }
+
+  .credit {
+    margin: 0.9rem 0 0;
+    font-size: 0.78rem;
+    opacity: 0.7;
+    text-align: center;
+  }
+  .credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
   .hero-card {
     display: block;

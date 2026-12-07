@@ -154,9 +154,9 @@ function barterTarget(state: MultiState, uid: string, id: BotId): MultiCard | nu
 /**
  * How often a bot ignores its own plan and does something legal but arbitrary.
  * Bots that play their style perfectly feel mechanical and are far too strong
- * against a table of people; a fifth of the time they improvise.
+ * against a table of people; a third of the time they improvise.
  */
-const NOISE = 0.2;
+const NOISE = 0.3;
 
 /** Any legal move, picked at random. */
 function randomLegalMove(state: MultiState, uid: string): BotMove | null {

@@ -11,7 +11,7 @@ import { assets } from '$app/paths';
 export type SoundName = 'home' | 'card' | 'ghee' | 'coin' | 'win';
 
 const FILES: Record<SoundName, string> = {
-  home: `${assets}/audio/home.wav`,
+  home: `${assets}/audio/home.mp3`,
   card: `${assets}/audio/card.wav`,
   ghee: `${assets}/audio/ghee.wav`,
   coin: `${assets}/audio/coin.wav`,
@@ -44,6 +44,7 @@ export function setMuted(next: boolean): void {
     /* private mode: the choice just won't persist */
   }
   if (next) held.forEach((audio) => audio.pause());
+  if (next) stopHome();
 }
 
 export const toggleMuted = (): boolean => {
@@ -54,6 +55,28 @@ export const toggleMuted = (): boolean => {
 /** Browsers only allow audio after a gesture; call this from the first one. */
 export function arm(): void {
   armed = true;
+}
+
+/** The landing music sits under the page, never over it. */
+const HOME_VOLUME = 0.25;
+
+let homeTrack: HTMLAudioElement | null = null;
+
+/** Landing-page music: loops until the visitor leaves the page. */
+export function startHome(): void {
+  if (muted || !armed || typeof Audio === 'undefined') return;
+  homeTrack ??= new Audio(FILES.home);
+  homeTrack.loop = true;
+  homeTrack.volume = HOME_VOLUME;
+  void homeTrack.play().catch(() => {
+    /* the browser said no; nothing to do */
+  });
+}
+
+export function stopHome(): void {
+  if (!homeTrack) return;
+  homeTrack.pause();
+  homeTrack.currentTime = 0;
 }
 
 export function play(name: SoundName, volume = 0.55): void {

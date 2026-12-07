@@ -2,11 +2,15 @@
 
 ## Upstream work
 
-This project is a modified version of **anicolao/jaipur** by Alex Nicolaou,
-licensed under the GNU General Public License v3.0.
+This project began as a modified version of **anicolao/jaipur** by **Alex
+Nicolaou**, licensed under the GNU General Public License v3.0. The event-sourced
+game model, the reducer, the repository layer and the original market screens
+all come from that work, and the Bazaar was built on top of them. Thank you.
 
 - Upstream source: https://github.com/anicolao/jaipur
 - Upstream licence: GPL-3.0 (see `LICENSE`)
+- Original game: *Jaipur*, designed by Sébastien Pauchon, published by
+  Space Cowboys. No publisher artwork is included.
 
 ## What was changed in this version (2026-12-01)
 
@@ -100,3 +104,21 @@ the same GPL-3.0 licence.
     Pauchon (Space Cowboys). No publisher artwork is included.
 16. Player-to-player trade offers were removed from the bazaar. Ghee is now the
     only barter, and it trades with the market only.
+
+## Audio
+
+- **Landing music**: "Desert Rajasthan Folk Music" by **Alex Morgan**
+  (alex-morgan), used under the Pixabay Content License. Re-encoded to 96 kbps
+  mono for the web; the composition is unchanged.
+- **Sound effects** (`card`, `ghee`, `coin`): synthesised for this project by
+  `scripts/make_sounds.py`. No third-party samples.
+
+---
+
+Made with [Sarvam AI](https://sarvam.ai) by [Aankhe](https://aankhepoetry.in)
+(aankhepoetry.in).
+
+Built on the shoulders of [anicolao/jaipur](https://github.com/anicolao/jaipur)
+by Alex Nicolaou (GPL-3.0), whose rules engine, event model and market screens
+this project started from. The deck and the market idea trace further back to
+*Jaipur* by Sébastien Pauchon, published by Space Cowboys. Thank you to both.

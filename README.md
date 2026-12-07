@@ -193,12 +193,33 @@ truncated to eight characters, which is enough to spot a repeat player across
 games but does not identify anyone.
 
 **Reading it.** Client reads are closed by design, so open the Firebase console
-and look at the `telemetry` collection. To analyse a batch, export it as JSON
-and run:
+and look at the `telemetry` collection.
+
+### डेटा निकालना / Getting the data out
+
+**1. One or two records** - open the console, click a document, copy the fields.
+Fine for a quick look, useless for a hundred games.
+
+**2. The whole collection, as JSON.** Firestore's built-in export needs a Cloud
+Storage bucket, which is a paid-plan feature, so use the app's own SDK instead:
+
+- in `firestore.rules`, temporarily change
+  `allow read: if false;` to `allow read: if signedIn();` and publish
+- run:
 
 ```bash
+node scripts/dump-telemetry.mjs
 node scripts/telemetry-report.mjs telemetry.json
 ```
+
+- put the rule back to `if false` and publish again
+
+The dump reads the same six `VITE_FIREBASE_*` values the app uses, from `.env`.
+
+**3. Raw event logs**, if you ever need a whole game replayed - the console can
+show `games/{code}/events`, and the same temporary read rule opens it to a
+script. There is no dump script for it because the telemetry record already
+summarises what those events produced.
 
 The report prints games, duration, winner score, margin, ties, actions per
 game, per-good movement, seat win rates and first-seat advantage.
@@ -206,3 +227,13 @@ game, per-good movement, seat win rates and first-seat advantage.
 **Publishing the rules.** The `telemetry` block in `firestore.rules` must be
 published in the console before records will save; until then the write is
 denied and silently dropped.
+
+---
+
+Made with [Sarvam AI](https://sarvam.ai) by [Aankhe](https://aankhepoetry.in)
+(aankhepoetry.in).
+
+Built on the shoulders of [anicolao/jaipur](https://github.com/anicolao/jaipur)
+by Alex Nicolaou (GPL-3.0), whose rules engine, event model and market screens
+this project started from. The deck and the market idea trace further back to
+*Jaipur* by Sébastien Pauchon, published by Space Cowboys. Thank you to both.

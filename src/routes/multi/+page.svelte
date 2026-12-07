@@ -58,7 +58,6 @@
   let firestoreDb: Parameters<typeof createGameRepository>[0] | null = null;
 
   let lastBotTurn = '';
-  let finishChime = false;
   let botDebug = $state({ turn: '—', host: '—', key: '—', sent: 0, error: '' });
 
   /** Bot ki chaal: naya state aate hi, sirf host ka client. */
@@ -354,11 +353,6 @@
           telemetrySent = false;
           gameStartedAt = Date.now();
         }
-        if (lobby.state?.finished && !finishChime) {
-          finishChime = true;
-          play('win', 0.6);
-        }
-        if (lobby.state && !lobby.state.finished) finishChime = false;
         if (lobby.state?.finished && lobby.hostUid === uid) {
           void sendTelemetry(id, lobby.state);
         }
@@ -381,6 +375,13 @@
       gameId = code;
       await attach(code, services.db);
       await repository!.append('multi/created', { name: displayName.trim() });
+      // ?bot=<id> seedha ek bot ke saath khel shuru karta hai (tutorial se aata hai)
+      const wanted = $page.url.searchParams.get('bot');
+      if (wanted && BOTS.some((bot) => bot.id === wanted)) {
+        const id = wanted as BotId;
+        await repository!.append('multi/bot-added', { botId: id, name: botName(id) });
+        await repository!.append('multi/started', { rounds: ROUNDS });
+      }
     } catch (cause) { error = cause instanceof Error ? cause.message : 'खेल नहीं बना'; }
     busy = false;
   }
@@ -616,6 +617,12 @@
             </tbody>
           </table>
         {/if}
+
+        <footer class="credit">
+  Made with <a href="https://sarvam.ai" target="_blank" rel="noreferrer">Sarvam AI</a>
+  by <a href="https://aankhepoetry.in" target="_blank" rel="noreferrer">Aankhe</a>
+  (aankhepoetry.in)
+</footer>
       </section>
     {:else}
     <section class="bar">
@@ -899,6 +906,15 @@
   .seals { display: inline-flex; gap: 0.15rem; }
   .seals img { width: 1.25rem; height: 1.25rem; border-radius: 50%; object-fit: cover;
                border: 1px solid var(--brass); }
+  .credit {
+    margin: 1.1rem 0 0.2rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.78rem;
+    opacity: 0.7;
+    text-align: center;
+  }
+  .credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .room-head { margin: 1.2rem 0 0.5rem; font-size: 1.05rem; }
   .room-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
   .room-table th, .room-table td { border-bottom: 1px solid var(--line);
