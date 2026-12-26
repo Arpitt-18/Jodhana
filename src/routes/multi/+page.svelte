@@ -17,6 +17,7 @@
     PRICES,
     DALAL_FEE,
     GOOD_ORDER,
+    COW_COINS,
     type MultiCard,
     type MultiKind,
     type MultiLobby
@@ -34,7 +35,7 @@
     cloth: 'बंधेज',
     spice: 'मिर्ची',
     leather: 'नमकीन',
-    ghee: 'दूध की बरनी',
+    ghee: 'घी की बरनी',
     gaay: 'गाय'
   };
 
@@ -165,8 +166,6 @@
   const cardBackImg = `${assetBase}/components/card-back.webp`;
   const cardImg = (kind: MultiKind) => `${assetBase}/components/${artFile(kind)}.webp`;
   const sealImg = `${assetBase}/components/seal.webp`;
-  // विजेता की गेवर — static/components/ghevar.webp
-  const ghevarImg = `${assetBase}/components/ghevar.webp`;
 
   // flip newly arrived cards in
   let seenHand: string[] = [];
@@ -574,7 +573,7 @@
           <li><img src={coinImg} alt="" /><span>मोहरे + माल = अंक</span></li>
           <li><img src={cardImg('diamond')} alt="" /><span>3+ कार्ड = भाव</span></li>
           <li><img src={cardImg('leather')} alt="" /><span>एक चाल, एक काम</span></li>
-          <li><img src={gheeImg} alt="" /><span>दूध की बरनी = एक कार्ड</span></li>
+          <li><img src={gheeImg} alt="" /><span>घी की बरनी = एक कार्ड</span></li>
           <li><img src={cardImg('card-back')} alt="" /><span>12 दौर, फिर अंक</span></li>
           <li><img src={cardImg('cloth')} alt="" /><span>सबसे ज़्यादा कार्ड पहले</span></li>
         </ul>
@@ -614,16 +613,11 @@
         <h2>खेल समाप्त</h2>
         <div class="honour">
           <span class="seal">
-            <img
-              src={ghevarImg}
-              alt=""
-              aria-hidden="true"
-              onerror={(event) => (event.currentTarget.style.visibility = 'hidden')}
-            />
+            <img src={sealImg} alt="" aria-hidden="true" />
           </span>
           <p class="jimo">
-            <strong>{state.players.find((player) => player.uid === state.winnerUid)?.name ?? ''}</strong>,
-            गेवर जीमो सा!
+            <strong>{state.players.find((player) => player.uid === state.winnerUid)?.name ?? ''}</strong>
+            को उम्मेद सिंह जी ने मोहर जोधा री से सम्मानित किया!
           </p>
         </div>
         <p class="wait">{state.maxRounds} दौर पूरे हुए</p>
@@ -753,9 +747,9 @@
       {/key}
       {#if myTurn && gheePicked.length > 0}
         <div class="buybar">
-          <span>{gheePicked.length} दूध की बरनी चुनी · बाज़ार से {barterTargets.length}/{gheePicked.length} कार्ड चुनें</span>
+          <span>{gheePicked.length} घी चुनी · बाज़ार से {barterTargets.length}/{gheePicked.length} कार्ड चुनें</span>
           <button disabled={busy || !canBarter} onclick={doBarter}>
-            {canBarter ? 'बरनी से व्यापार करें' : `${barterTargets.length}/${gheePicked.length} चुने`}
+            {canBarter ? 'घी से व्यापार करें' : `${barterTargets.length}/${gheePicked.length} चुने`}
           </button>
         </div>
       {/if}
@@ -884,7 +878,7 @@
           </div>
         {/each}
         <div class="cow-card">
-          <img class="cow-face cow-front" src={cowStage >= 3 ? gheeImg : cowImg} alt="" />
+          <img class="cow-face cow-front" src={cowStage >= 3 ? coinImg : cowImg} alt="" />
           <img class="cow-face cow-back" src={cardBackImg} alt="" />
         </div>
       </div>
@@ -893,7 +887,7 @@
         <div class="cow-gifts">
           {#each state.players as player, i (player.uid)}
             <span class="cow-gift" style={`--i:${i}`}>
-              <img src={gheeImg} alt="" />{player.name}
+              <img src={coinImg} alt="" />{player.name} +{COW_COINS}
             </span>
           {/each}
         </div>

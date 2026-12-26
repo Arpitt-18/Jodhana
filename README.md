@@ -56,9 +56,8 @@ them **512 × 512** WebP.
 | `cloth.webp` | बंधेज cards and tokens |
 | `spice.webp` | मिर्ची cards and tokens |
 | `leather.webp` | नमकीन cards and tokens |
-| `camel.webp` | दूध की बरनी cards and the herd |
+| `camel.webp` | घी की बरनी cards and the herd |
 | `seal.webp` | मुहर - हर जीते खेल का निशान |
-| `ghevar.webp` | विजेता की गेवर (जीत की स्क्रीन) |
 | `card-back.webp` | Deck back, hidden hands, bonus tokens |
 | `coin.webp` | Coin icon in Jodhana Bazaar |
 
@@ -101,16 +100,14 @@ Devanagari comes from `@fontsource/mukta` (body) and
 - **Buy:** any number of cards in one action, each at the price shown.
 - **Sell:** into the bazaar, at the price shown *before* your cards land, minus
   the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 1, छित्तर 2.
-- **Ghee:** a free barter card, and it never starts in the deck - the cow brings
-  it. You take one at a time, but you may hold several. Tap the ghee mark on any
-  bazaar card to spend one pot and take that card. It cannot be sold, and it
-  never passes to another player. Once a pot is spent it lands in the bazaar and
-  from then on it stays in the deck like any other card.
+- **Ghee:** a free barter card, six of them in the deck. You take one at a time,
+  but you may hold several. Tap the ghee mark on any bazaar card to spend one pot
+  and take that card. It cannot be sold, and it never passes to another player.
 - **Round:** everyone acts once. Then the whole bazaar goes back into the deck,
   the deck is reshuffled, and 8 fresh cards come out.
 - **Gaay:** three cow cards sit out of the deal. They only enter the deck at a
-  round reshuffle; if one lands in the bazaar, every player gets one ghee and
-  the cow leaves the game for good.
+  round reshuffle; if one lands in the bazaar, every player gets 3 coins and the
+  cow leaves the game for good.
 - **End:** after 12 rounds. Every game is the same length.
 - **Score:** coins, plus what your unsold goods are worth. Three or more of the
   same good counts at bhaav; fewer counts at mahanga.

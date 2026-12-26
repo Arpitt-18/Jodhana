@@ -48,7 +48,7 @@ export const CARD_LABELS: Record<string, string> = {
   cloth: 'बंधेज',
   spice: 'मिर्ची',
   leather: 'नमकीन',
-  ghee: 'दूध की बरनी',
+  ghee: 'घी की बरनी',
   gaay: 'गाय'
 };
 

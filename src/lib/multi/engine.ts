@@ -73,7 +73,7 @@ export const CARD_COUNTS: Record<MultiKind, number> = {
   gold: 6,
   silver: 6,
   diamond: 5,
-  ghee: 0,
+  ghee: 6,
   gaay: 3
 };
 
@@ -147,6 +147,9 @@ function buildDeck(gameId: string): MultiCard[] {
 
 // ------------------------------------------------------------------- helpers
 export const isGood = (kind: MultiKind): kind is Good => kind !== 'ghee' && kind !== 'gaay';
+
+/** A cow in the bazaar gives every player this many coins. */
+export const COW_COINS = 3;
 
 /** A player may hold only one ghee at a time. */
 export const MAX_GHEE = 1;
@@ -250,21 +253,15 @@ function refillBazaar(state: MultiState): void {
   }
   state.bazaar = state.deck.splice(0, state.refillTo);
 
-  // a cow in the bazaar: every player gets one ghee, the cow leaves the game
+  // a cow in the bazaar: every player gets 3 coins, the cow leaves the game
   const cows = state.bazaar.filter((card) => card.kind === 'gaay');
   if (cows.length > 0) {
     state.bazaar = state.bazaar.filter((card) => card.kind !== 'gaay');
-    cows.forEach((cow, index) => {
+    for (const _cow of cows) {
       for (const player of state.players) {
-        const pot = state.deck.findIndex((card) => card.kind === 'ghee');
-        if (pot >= 0) {
-          player.hand.push(state.deck.splice(pot, 1)[0]);
-        } else {
-          // ghee अब गड्डी में नहीं है - गाय ही उसे देती है
-          player.hand.push({ id: `ghee-gaay-${state.round}-${index}-${player.uid}`, kind: 'ghee' });
-        }
+        player.coins += COW_COINS;
       }
-    });
+    }
     state.cowRounds.push(state.round);
     state.log.push('गाय बाज़ार में आ गई');
   }
