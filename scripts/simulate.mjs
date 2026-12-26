@@ -22,7 +22,7 @@ const E = await import('/tmp/jodhana-engine.mjs');
 
 const RUNS = Number(process.argv[2] ?? 200);
 const END_MODE = process.argv[3] === 'deck' ? 'deck' : 'rounds';
-const ROUNDS = 12;
+const ROUNDS = 15;
 
 const GOODS = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'];
 const NAMES = {

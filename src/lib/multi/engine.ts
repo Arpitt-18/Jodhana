@@ -12,7 +12,7 @@
 export const GOODS = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'] as const;
 export type Good = (typeof GOODS)[number];
 
-export type MultiKind = Good | 'ghee';
+export type MultiKind = Good | 'ghee' | 'gaay';
 
 export interface MultiCard {
   id: string;
@@ -43,6 +43,10 @@ export interface MultiState {
   players: MultiPlayer[];
   bazaar: MultiCard[];
   deck: MultiCard[];
+  /** गाय कार्ड जो अभी मेज़ पर नहीं आए - हाथ में कभी नहीं जाते */
+  cows: MultiCard[];
+  /** जिन दौरों में गाय बाज़ार में आई (एनिमेशन के लिए) */
+  cowRounds: number[];
   round: number;
   turnOrder: string[];
   turnIndex: number;
@@ -53,11 +57,12 @@ export interface MultiState {
 /** भाव (cheap) and महँगा (dear) price for each good. */
 export const PRICES: Record<MultiKind, [number, number]> = {
   leather: [2, 5],    // नमकीन
-  cloth: [5, 9],      // बंधेज
-  spice: [5, 9],      // मिर्ची
-  gold: [9, 13],      // चाँदी
-  diamond: [11, 15],  // सोना
-  silver: [9, 17]     // छित्तर
+  silver: [4, 8],     // छित्तर
+  spice: [6, 10],     // मिर्ची
+  cloth: [8, 12],     // बंधेज
+  gold: [10, 14],     // चाँदी
+  diamond: [13, 17],  // सोना
+  gaay: [0, 0]        // गाय - बिकती नहीं
 };
 
 /** Deck composition: 43 goods + 6 ghee. */
@@ -68,7 +73,8 @@ export const CARD_COUNTS: Record<MultiKind, number> = {
   gold: 6,
   silver: 6,
   diamond: 5,
-  ghee: 6
+  ghee: 6,
+  gaay: 2
 };
 
 export const GOOD_ORDER: readonly Good[] = GOODS;
@@ -92,9 +98,10 @@ export const DALAL_FEE: Record<MultiKind, number> = {
   cloth: 1,     // बंधेज
   spice: 1,     // मिर्ची
   gold: 1,      // चाँदी
-  diamond: 1,   // सोना
-  silver: 2,    // छित्तर
-  ghee: 0
+  diamond: 2,   // सोना
+  silver: 1,    // छित्तर
+  ghee: 0,
+  gaay: 0
 };
 
 /** Three copies in the bazaar make a good cheap. */
@@ -138,7 +145,7 @@ function buildDeck(gameId: string): MultiCard[] {
 }
 
 // ------------------------------------------------------------------- helpers
-export const isGood = (kind: MultiKind): kind is Good => kind !== 'ghee';
+export const isGood = (kind: MultiKind): kind is Good => kind !== 'ghee' && kind !== 'gaay';
 
 /** A player may hold only one ghee at a time. */
 export const MAX_GHEE = 1;
@@ -149,12 +156,12 @@ export function countInBazaar(state: MultiState, kind: MultiKind): number {
 
 /** Index 0 = भाव (cheap), 1 = महँगा (dear). */
 export function priceTier(state: MultiState, kind: MultiKind): 0 | 1 {
-  if (kind === 'ghee') return 1;
+  if (kind === 'ghee' || kind === 'gaay') return 1;
   return countInBazaar(state, kind) >= cheapThreshold(kind) ? 0 : 1;
 }
 
 export function priceOf(state: MultiState, kind: MultiKind): number {
-  if (kind === 'ghee') return 0;
+  if (kind === 'ghee' || kind === 'gaay') return 0;
   return PRICES[kind][priceTier(state, kind)];
 }
 
@@ -181,12 +188,12 @@ export function handValue(state: MultiState, uid: string): number {
   if (!player) return 0;
   const counts: Record<string, number> = {};
   for (const card of player.hand) {
-    if (card.kind === 'ghee') continue;
+    if (card.kind === 'ghee' || card.kind === 'gaay') continue;
     counts[card.kind] = (counts[card.kind] ?? 0) + 1;
   }
   let total = 0;
   for (const card of player.hand) {
-    if (card.kind === 'ghee') continue;
+    if (card.kind === 'ghee' || card.kind === 'gaay') continue;
     total += counts[card.kind] >= 3 ? PRICES[card.kind][0] : PRICES[card.kind][1];
   }
   return total;
@@ -230,12 +237,35 @@ function refillBazaar(state: MultiState): void {
   // lands on exactly the same order - Math.random() here would desync clients.
   state.deck.push(...state.bazaar);
   state.bazaar = [];
+  // the cows only enter the deck at a reshuffle, never at the deal
+  if (state.cows.length > 0) {
+    state.deck.push(...state.cows);
+    state.cows = [];
+  }
   const rand = mulberry32(seedFrom(`${state.gameId}:${state.round}`));
   for (let i = state.deck.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rand() * (i + 1));
     [state.deck[i], state.deck[j]] = [state.deck[j], state.deck[i]];
   }
   state.bazaar = state.deck.splice(0, state.refillTo);
+
+  // a cow in the bazaar: every player gets one ghee, the cow leaves the game
+  const cows = state.bazaar.filter((card) => card.kind === 'gaay');
+  if (cows.length > 0) {
+    state.bazaar = state.bazaar.filter((card) => card.kind !== 'gaay');
+    for (const _cow of cows) {
+      for (const player of state.players) {
+        const pot = state.deck.findIndex((card) => card.kind === 'ghee');
+        if (pot >= 0) {
+          player.hand.push(state.deck.splice(pot, 1)[0]);
+        } else {
+          player.hand.push({ id: `ghee-gaay-${state.round}-${player.uid}`, kind: 'ghee' });
+        }
+      }
+    }
+    state.cowRounds.push(state.round);
+    state.log.push('गाय बाज़ार में आ गई');
+  }
 }
 
 function advanceTurn(state: MultiState): void {
@@ -262,6 +292,7 @@ export function canBuy(state: MultiState, uid: string, cardIds: string[]): boole
   if (!player) return false;
   const cards = cardIds.map((id) => state.bazaar.find((entry) => entry.id === id));
   if (cards.some((card) => !card)) return false;
+  if (cards.some((card) => card!.kind === 'gaay')) return false;
   // one ghee per purchase - but you may hold several and spend them in bulk
   const gheeTaken = cards.filter((card) => card!.kind === 'ghee').length;
   if (gheeTaken > MAX_GHEE) return false;
@@ -280,14 +311,14 @@ export function buy(state: MultiState, uid: string, cardIds: string[]): MultiSta
   player.coins -= total;
   next.bazaar = next.bazaar.filter((card) => !cardIds.includes(card.id));
   player.hand.push(...cards);
-  next.log.push(`${player.name} ने ${cards.length} कार्ड खरीदे · ${total} सिक्के`);
+  next.log.push(`${player.name} ने ${cards.length} कार्ड खरीदे · ${total} मोहरे`);
   advanceTurn(next);
   return next;
 }
 
 export function canSell(state: MultiState, uid: string, kind: MultiKind, cardIds: string[]): boolean {
   if (currentUid(state) !== uid) return false;
-  if (kind === 'ghee') return false;
+  if (kind === 'ghee' || kind === 'gaay') return false;
   if (cardIds.length === 0) return false;
   const player = playerOf(state, uid);
   if (!player) return false;
@@ -310,7 +341,7 @@ export function barterGhee(
   const ghee = player.hand.filter((card) => card.kind === 'ghee');
   if (ghee.length < cardIds.length) return state;
   const targets = cardIds.map((id) => state.bazaar.find((card) => card.id === id));
-  if (targets.some((card) => !card || card.kind === 'ghee')) return state;
+  if (targets.some((card) => !card || card.kind === 'ghee' || card.kind === 'gaay')) return state;
 
   const next = clone(state);
   const me = playerOf(next, uid)!;
@@ -353,8 +384,8 @@ export function sell(
   player.coins += received;
   next.log.push(
     fee > 0
-      ? `${player.name} ने ${sold.length} ${kind} बेचे · ${unit * sold.length} में से ${fee} दलाल का हिस्सा · ${received} सिक्के`
-      : `${player.name} ने ${sold.length} ${kind} बेचे · ${received} सिक्के`
+      ? `${player.name} ने ${sold.length} ${kind} बेचे · ${unit * sold.length} में से ${fee} दलाल का हिस्सा · ${received} मोहरे`
+      : `${player.name} ने ${sold.length} ${kind} बेचे · ${received} मोहरे`
   );
   advanceTurn(next);
   return next;
@@ -370,6 +401,12 @@ export function createGame(
   const gameIndex = options.gameIndex ?? 0;
   // every replay in the same room deals a different deck
   const deck = buildDeck(gameIndex > 0 ? `${gameId}#${gameIndex}` : gameId);
+  // the cows never go to a hand and never to the opening bazaar: they wait
+  // aside until a round shuffle puts them in the deck
+  const cows: MultiCard[] = [];
+  for (let i = deck.length - 1; i >= 0; i -= 1) {
+    if (deck[i].kind === 'gaay') cows.push(deck.splice(i, 1)[0]);
+  }
   const players: MultiPlayer[] = seats.map((seat) => ({
     uid: seat.uid,
     name: seat.name,
@@ -395,13 +432,15 @@ export function createGame(
     started: true,
     finished: false,
     endMode: 'rounds',
-    maxRounds: options.rounds ?? 12,
+    maxRounds: options.rounds ?? 15,
     gameIndex,
     capacity: setup.cap,
     refillTo: setup.refillTo,
     players,
     bazaar,
     deck,
+    cows,
+    cowRounds: [],
     round: 1,
     turnOrder: [],
     turnIndex: 0,
@@ -431,6 +470,8 @@ function clone(state: MultiState): MultiState {
     players: state.players.map((player) => ({ ...player, hand: [...player.hand] })),
     bazaar: [...state.bazaar],
     deck: [...state.deck],
+    cows: [...state.cows],
+    cowRounds: [...state.cowRounds],
     turnOrder: [...state.turnOrder],
     log: [...state.log]
   };
@@ -494,7 +535,7 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
         break;
       case 'multi/started':
         if (!state && seats.length >= 2 && seats.length <= 4) {
-          const rounds = Number(event.payload.rounds ?? 12);
+          const rounds = Number(event.payload.rounds ?? 15);
           state = createGame(gameId, seats, { rounds });
         }
         break;

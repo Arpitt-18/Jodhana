@@ -34,7 +34,8 @@
     cloth: 'बंधेज',
     spice: 'मिर्ची',
     leather: 'नमकीन',
-    ghee: 'घी की बरनी'
+    ghee: 'घी की बरनी',
+    gaay: 'गाय'
   };
 
   let status = $state('जुड़ रहे हैं…');
@@ -47,7 +48,7 @@
   let error = $state('');
   let repository: GameRepository | null = null;
 
-  const ROUNDS = 12;
+  const ROUNDS = 15;
 
   // anonymous telemetry: one record per finished game, written by the host
   const seenEvents = new Set<string>();
@@ -62,6 +63,7 @@
 
   /** Bot ki chaal: naya state aate hi, sirf host ka client. */
   function maybePlayBot(next: MultiLobby) {
+    if (cowStage >= 0) return;
     const board = next.state;
     if (!board) { botDebug = { ...botDebug, turn: 'no board' }; return; }
     if (board.finished) { botDebug = { ...botDebug, turn: 'finished' }; return; }
@@ -159,8 +161,12 @@
   // artwork
   const coinImg = `${assetBase}/components/coin.webp`;
   const gheeImg = `${assetBase}/components/${artFile('ghee')}.webp`;
+  const cowImg = `${assetBase}/components/${artFile('gaay')}.webp`;
+  const cardBackImg = `${assetBase}/components/card-back.webp`;
   const cardImg = (kind: MultiKind) => `${assetBase}/components/${artFile(kind)}.webp`;
   const sealImg = `${assetBase}/components/seal.webp`;
+  // विजेता की गेवर — static/components/ghevar.webp
+  const ghevarImg = `${assetBase}/components/ghevar.webp`;
 
   // flip newly arrived cards in
   let seenHand: string[] = [];
@@ -232,6 +238,22 @@
   let lastRound = 0;
   let lastCoins: number | null = null;
 
+  // गाय का एनिमेशन: -1 बंद, 0..3 चरण
+  let cowStage = $state(-1);
+  let cowSeen = 0;
+  let cowInit = false;
+  const cowTimers: ReturnType<typeof setTimeout>[] = [];
+
+  function showCow() {
+    cowTimers.forEach(clearTimeout);
+    cowTimers.length = 0;
+    cowStage = 0;
+    cowTimers.push(setTimeout(() => (cowStage = 1), 1000));
+    cowTimers.push(setTimeout(() => (cowStage = 2), 2400));
+    cowTimers.push(setTimeout(() => (cowStage = 3), 3500));
+    cowTimers.push(setTimeout(() => (cowStage = -1), 6200));
+  }
+
   // bazaar selection
   let picked = $state<string[]>([]);
   let lastTurn = $state('');
@@ -271,6 +293,16 @@
       setTimeout(() => { roundBanner = null; }, 2600);
     }
     lastRound = state.round;
+  });
+
+  $effect(() => {
+    const rounds = state?.cowRounds ?? [];
+    if (!state) { cowInit = false; cowSeen = 0; return; }
+    // पेज दोबारा खुला हो तो पुरानी गाय दोबारा मत दिखाओ
+    if (!cowInit) { cowInit = true; cowSeen = rounds.length; return; }
+    if (rounds.length <= cowSeen) return;
+    cowSeen = rounds.length;
+    showCow();
   });
 
   $effect(() => {
@@ -510,11 +542,11 @@
       <aside class="rules-mini" aria-label="नियम">
         <h2>नियम</h2>
         <ul>
-          <li><img src={coinImg} alt="" /><span>सिक्के + माल = अंक</span></li>
+          <li><img src={coinImg} alt="" /><span>मोहरे + माल = अंक</span></li>
           <li><img src={cardImg('diamond')} alt="" /><span>3+ कार्ड = भाव</span></li>
           <li><img src={cardImg('leather')} alt="" /><span>एक चाल, एक काम</span></li>
           <li><img src={gheeImg} alt="" /><span>घी = एक कार्ड</span></li>
-          <li><img src={cardImg('card-back')} alt="" /><span>12 दौर, फिर अंक</span></li>
+          <li><img src={cardImg('card-back')} alt="" /><span>15 दौर, फिर अंक</span></li>
           <li><img src={cardImg('cloth')} alt="" /><span>सबसे ज़्यादा कार्ड पहले</span></li>
         </ul>
       </aside>
@@ -553,11 +585,16 @@
         <h2>खेल समाप्त</h2>
         <div class="honour">
           <span class="seal">
-            <img src={sealImg} alt="" aria-hidden="true" />
+            <img
+              src={ghevarImg}
+              alt=""
+              aria-hidden="true"
+              onerror={(event) => (event.currentTarget.style.visibility = 'hidden')}
+            />
           </span>
-          <p>
-            <strong>{state.players.find((player) => player.uid === state.winnerUid)?.name ?? ''}</strong>
-            को उम्मेद सिंह जी ने मुहर जोधा री से सम्मानित किया!
+          <p class="jimo">
+            <strong>{state.players.find((player) => player.uid === state.winnerUid)?.name ?? ''}</strong>,
+            गेवर जीमो सा!
           </p>
         </div>
         <p class="wait">{state.maxRounds} दौर पूरे हुए</p>
@@ -575,7 +612,7 @@
               {/if}
             </span>
             <strong class="score-detail">
-              <span class="stat"><img src={coinImg} alt="सिक्के" />{player.coins}</span>
+              <span class="stat"><img src={coinImg} alt="मोहरे" />{player.coins}</span>
               <span class="plus">+ {handValue(state, player.uid)} माल</span>
               <span class="total">= {scoreOf(state, player.uid)}</span>
             </strong>
@@ -635,7 +672,7 @@
           {/key}
         {/if}
         <span class="stat coin-stat">
-          <img src={coinImg} alt="सिक्के" />{me.coins}
+          <img src={coinImg} alt="मोहरे" />{me.coins}
           {#if coinDelta}
             {#key coinDelta.key}
               <span class="coin-fly" class:plus={coinDelta.value > 0} class:minus={coinDelta.value < 0}>
@@ -701,9 +738,9 @@
       {/if}
       {#if myTurn}
         <div class="buybar">
-          <span>{picked.length} चुने · {pickTotal} सिक्के</span>
+          <span>{picked.length} चुने · {pickTotal} मोहरे</span>
           <button disabled={busy || picked.length === 0 || !canAfford} onclick={buyPicked}>
-            {canAfford ? 'खरीदें' : 'सिक्के कम हैं'}
+            {canAfford ? 'खरीदें' : 'मोहरे कम हैं'}
           </button>
         </div>
       {/if}
@@ -753,7 +790,7 @@
           <div class="hand-row">
             <span>{player.name}</span>
             <span class="stats">
-              <span class="stat"><img src={coinImg} alt="सिक्के" />{player.coins}</span>
+              <span class="stat"><img src={coinImg} alt="मोहरे" />{player.coins}</span>
               <span class="cards">{player.hand.length} कार्ड</span>
             </span>
           </div>
@@ -771,7 +808,7 @@
               <img src={cardImg(kind)} alt="" />
               <div>
                 <strong>{KIND_NAMES[kind]}</strong>
-                <span class="bhaav-price" class:cheap={tier === 0} class:dear={tier === 1}>{price} सिक्के</span>
+                <span class="bhaav-price" class:cheap={tier === 0} class:dear={tier === 1}>{price} मोहरे</span>
                 <span class="bhaav-tier" class:cheap={tier === 0} class:dear={tier === 1}>{tier === 0 ? 'भाव' : 'महँगा'}</span>
               </div>
             </div>
@@ -790,6 +827,39 @@
       {#if botDebug.error}<span class="err">error: {botDebug.error}</span>{/if}
     </div>
   {/if}
+  {#if cowStage >= 0 && state}
+    <div
+      class="cow-overlay"
+      class:lift={cowStage >= 1}
+      class:flip={cowStage >= 2}
+      class:gift={cowStage >= 3}
+      role="status"
+      aria-live="polite"
+    >
+      <div class="cow-row">
+        {#each state.bazaar as card, i (card.id)}
+          <div class="cow-mini" style={`--i:${i}`}>
+            <img src={cardImg(card.kind)} alt="" />
+          </div>
+        {/each}
+        <div class="cow-card">
+          <img class="cow-face cow-front" src={cowStage >= 3 ? gheeImg : cowImg} alt="" />
+          <img class="cow-face cow-back" src={cardBackImg} alt="" />
+        </div>
+      </div>
+      {#if cowStage >= 3}
+        <p class="cow-line">गाय बाज़ार में आ गई</p>
+        <div class="cow-gifts">
+          {#each state.players as player, i (player.uid)}
+            <span class="cow-gift" style={`--i:${i}`}>
+              <img src={gheeImg} alt="" />{player.name}
+            </span>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
   {#if roundBanner}
     <div class="round-banner" role="status">
       <strong>दौर {roundBanner.round}</strong>
@@ -873,6 +943,7 @@
   .error { background: #7a1f1f; color: #fff; padding: 0.5rem 0.8rem; border-radius: var(--radius-sm); }
   .wait, .hint { font-size: 0.8rem; opacity: 0.7; margin: 0.2rem 0; }
   .finish { border-color: var(--brass); }
+  .jimo { font-size: 1.5rem; line-height: 1.35; }
   .honour { display: flex; align-items: center; gap: 0.9rem; margin: 0.6rem 0 0.9rem;
             padding: 0.8rem 1rem; border-radius: var(--radius);
             background: linear-gradient(180deg, var(--surface), var(--paper));
@@ -956,6 +1027,54 @@
                pointer-events: none; max-width: 26rem; }
   .bot-debug strong { color: #ffdd84; }
   .bot-debug .err { color: #ff9d94; }
+  .cow-overlay {
+    position: fixed; inset: 0; z-index: 70; display: grid; place-content: center;
+    justify-items: center; gap: 1rem; padding: 1rem;
+    background: rgb(8 14 26 / 80%); backdrop-filter: blur(2px);
+  }
+  .cow-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+             justify-content: center; }
+  .cow-mini { width: 3.6rem; height: 3.6rem; border-radius: 8px; overflow: hidden;
+              border: 1px solid var(--line);
+              animation: cow-deal 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+              animation-delay: calc(var(--i, 0) * 60ms); }
+  .cow-mini img { width: 100%; height: 100%; object-fit: cover; }
+  .cow-overlay.lift .cow-mini { opacity: 0; transform: scale(0.92); transition: opacity 500ms, transform 500ms; }
+  .cow-card { position: relative; width: 3.6rem; height: 3.6rem; transform-style: preserve-3d;
+              transition: width 700ms cubic-bezier(0.2, 0.8, 0.25, 1),
+                          height 700ms cubic-bezier(0.2, 0.8, 0.25, 1),
+                          transform 620ms cubic-bezier(0.2, 0.8, 0.25, 1); }
+  .cow-face { position: absolute; inset: 0; width: 100%; height: 100%;
+              object-fit: cover; border-radius: 10px; border: 2px solid var(--brass);
+              backface-visibility: hidden; }
+  .cow-back { transform: rotateY(180deg); }
+  .cow-overlay.lift .cow-card { width: 13rem; height: 13rem; }
+  .cow-overlay.lift .cow-face { border-radius: 16px; border-width: 3px;
+    box-shadow: 0 0 2.4rem rgb(201 162 39 / 70%), 0 0 5rem rgb(201 162 39 / 35%);
+    animation: cow-glow 1.5s ease-in-out infinite alternate; }
+  .cow-overlay.flip .cow-card { transform: rotateY(180deg); }
+  .cow-overlay.gift .cow-card { transform: rotateY(360deg); }
+  .cow-line { margin: 0; font-size: 1.25rem; font-weight: 700; color: #ffdd84; text-align: center; }
+  .cow-gifts { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
+  .cow-gift { display: inline-flex; align-items: center; gap: 0.35rem;
+              padding: 0.35rem 0.75rem; border-radius: 99rem;
+              background: var(--surface); color: var(--ink);
+              border: 1px solid var(--brass); font-weight: 600;
+              animation: cow-gift-in 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+              animation-delay: calc(var(--i, 0) * 150ms); }
+  .cow-gift img { width: 1.6rem; height: 1.6rem; object-fit: cover; border-radius: 50%; }
+  @keyframes cow-deal {
+    from { opacity: 0; transform: translateY(-0.7rem) scale(0.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes cow-glow {
+    from { box-shadow: 0 0 1.6rem rgb(201 162 39 / 55%), 0 0 3.5rem rgb(201 162 39 / 25%); }
+    to { box-shadow: 0 0 3rem rgb(201 162 39 / 85%), 0 0 6rem rgb(201 162 39 / 45%); }
+  }
+  @keyframes cow-gift-in {
+    from { opacity: 0; transform: translateY(0.6rem) scale(0.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
   .round-banner { position: fixed; left: 50%; top: 18%; z-index: 50; transform: translateX(-50%);
                   display: grid; gap: 0.15rem; padding: 1rem 1.8rem; text-align: center;
                   background: #133c6c; color: #fff; border-radius: var(--radius);

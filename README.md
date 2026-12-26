@@ -9,7 +9,7 @@ A two-to-four player market card game. Play in the browser with your friends.
 ## यह क्या है / What this is
 
 **जोधाणा बाज़ार** is an original game: six goods, a shared market whose prices
-move with supply, ghee pots as barter currency, and a fixed twelve-round match.
+move with supply, ghee pots as barter currency, and a fixed fifteen-round match.
 
 It began life as a Hindi reskin of the open-source Jaipur implementation by
 Alex Nicolaou ([`anicolao/jaipur`](https://github.com/anicolao/jaipur), GPL-3.0),
@@ -57,7 +57,8 @@ them **512 × 512** WebP.
 | `spice.webp` | मिर्ची cards and tokens |
 | `leather.webp` | नमकीन cards and tokens |
 | `camel.webp` | घी की बरनी cards and the herd |
-| `seal.webp` | मुहर जोधा री |
+| `seal.webp` | मुहर - हर जीते खेल का निशान |
+| `ghevar.webp` | विजेता की गेवर (जीत की स्क्रीन) |
 | `card-back.webp` | Deck back, hidden hands, bonus tokens |
 | `coin.webp` | Coin icon in Jodhana Bazaar |
 
@@ -99,13 +100,16 @@ Devanagari comes from `@fontsource/mukta` (body) and
   bazaar make a good cheap; fewer make it dear.
 - **Buy:** any number of cards in one action, each at the price shown.
 - **Sell:** into the bazaar, at the price shown *before* your cards land, minus
-  the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 1, छित्तर 2.
+  the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 2, छित्तर 1.
 - **Ghee:** a free barter card. You take one at a time, but you may hold several.
   Tap the ghee mark on any bazaar card to spend one pot and take that card. It
   cannot be sold, and it never passes to another player.
 - **Round:** everyone acts once. Then the whole bazaar goes back into the deck,
   the deck is reshuffled, and 8 fresh cards come out.
-- **End:** after 12 rounds. Every game is the same length.
+- **Gaay:** two cow cards sit out of the deal. They only enter the deck at a
+  round reshuffle; if one lands in the bazaar, every player gets one ghee and
+  the cow leaves the game for good.
+- **End:** after 15 rounds. Every game is the same length.
 - **Score:** coins, plus what your unsold goods are worth. Three or more of the
   same good counts at bhaav; fewer counts at mahanga.
 - **Turn order:** the player holding the most goods cards goes first, ties broken
@@ -165,7 +169,7 @@ balance statistics - runtime, win margin, stagnation, and how much of each good
 changed hands.
 
 ```bash
-node scripts/simulate.mjs 500          # 500 games of 12 rounds
+node scripts/simulate.mjs 500          # 500 games of 15 rounds
 ```
 
 ---

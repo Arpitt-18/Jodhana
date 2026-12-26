@@ -79,7 +79,7 @@ function bestValue(state: MultiState, uid: string): MultiCard | null {
   const player = playerOf(state, uid);
   if (!player) return null;
   const options = state.bazaar
-    .filter((card) => card.kind !== 'ghee' && priceOf(state, card.kind) <= player.coins)
+    .filter((card) => card.kind !== 'ghee' && card.kind !== 'gaay' && priceOf(state, card.kind) <= player.coins)
     .map((card) => ({ card, margin: PRICES[card.kind as Exclude<MultiKind, 'ghee'>][1] - priceOf(state, card.kind) }))
     .sort((a, b) => b.margin - a.margin);
   return options[0]?.card ?? null;
@@ -89,7 +89,7 @@ function dearestAffordable(state: MultiState, uid: string): MultiCard | null {
   const player = playerOf(state, uid);
   if (!player) return null;
   const options = state.bazaar
-    .filter((card) => card.kind !== 'ghee' && priceOf(state, card.kind) <= player.coins)
+    .filter((card) => card.kind !== 'ghee' && card.kind !== 'gaay' && priceOf(state, card.kind) <= player.coins)
     .sort((a, b) => priceOf(state, b.kind) - priceOf(state, a.kind));
   return options[0] ?? null;
 }
@@ -98,7 +98,7 @@ function cheapestAffordable(state: MultiState, uid: string): MultiCard | null {
   const player = playerOf(state, uid);
   if (!player) return null;
   const options = state.bazaar
-    .filter((card) => card.kind !== 'ghee' && priceOf(state, card.kind) <= player.coins)
+    .filter((card) => card.kind !== 'ghee' && card.kind !== 'gaay' && priceOf(state, card.kind) <= player.coins)
     .sort((a, b) => priceOf(state, a.kind) - priceOf(state, b.kind));
   return options[0] ?? null;
 }
@@ -118,7 +118,7 @@ function dearPair(state: MultiState, uid: string, minimum = 2): { kind: MultiKin
  * buy, ignoring coins, because ghee costs nothing.
  */
 function barterTarget(state: MultiState, uid: string, id: BotId): MultiCard | null {
-  const goods = state.bazaar.filter((card) => card.kind !== 'ghee');
+  const goods = state.bazaar.filter((card) => card.kind !== 'ghee' && card.kind !== 'gaay');
   if (goods.length === 0) return null;
 
   if (id === 'diversifier') {
@@ -173,7 +173,7 @@ function randomLegalMove(state: MultiState, uid: string): BotMove | null {
   }
   if (gheeInHand(state, uid)) {
     for (const card of state.bazaar) {
-      if (card.kind !== 'ghee') moves.push(barterMove(card));
+      if (card.kind !== 'ghee' && card.kind !== 'gaay') moves.push(barterMove(card));
     }
   }
 
@@ -219,7 +219,7 @@ export function botMove(state: MultiState, uid: string): BotMove | null {
       const barter = maybeBarter();
       if (barter) return barter;
       const near = state.bazaar
-        .filter((card) => card.kind !== 'ghee')
+        .filter((card) => card.kind !== 'ghee' && card.kind !== 'gaay')
         .map((card) => ({ card, left: cheapThreshold(card.kind) - countInBazaar(state, card.kind) }))
         .filter((entry) => entry.left > 0 && priceOf(state, entry.card.kind) <= player.coins)
         .sort((a, b) => a.left - b.left)[0];
@@ -264,7 +264,7 @@ export function botMove(state: MultiState, uid: string): BotMove | null {
       const counts = new Map<MultiKind, number>();
       for (const card of player.hand) counts.set(card.kind, (counts.get(card.kind) ?? 0) + 1);
       const card = state.bazaar
-        .filter((entry) => entry.kind !== 'ghee' && priceOf(state, entry.kind) <= player.coins)
+        .filter((entry) => entry.kind !== 'ghee' && entry.kind !== 'gaay' && priceOf(state, entry.kind) <= player.coins)
         .sort((a, b) => (counts.get(a.kind) ?? 0) - (counts.get(b.kind) ?? 0) ||
                         priceOf(state, a.kind) - priceOf(state, b.kind))[0];
       if (card) return buyMove([card]);
