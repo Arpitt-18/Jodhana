@@ -34,7 +34,7 @@
     cloth: 'बंधेज',
     spice: 'मिर्ची',
     leather: 'नमकीन',
-    ghee: 'घी की बरनी',
+    ghee: 'दूध की बरनी',
     gaay: 'गाय'
   };
 
@@ -48,7 +48,7 @@
   let error = $state('');
   let repository: GameRepository | null = null;
 
-  const ROUNDS = 15;
+  const ROUNDS = 12;
 
   // anonymous telemetry: one record per finished game, written by the host
   const seenEvents = new Set<string>();
@@ -185,6 +185,35 @@
 
   // sell selection
   let selling = $state<string[]>([]);
+
+  // दबाकर रखो = उस तरह के सारे कार्ड चुन लो
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
+  let holdFired = false;
+
+  function clearHold() {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  }
+
+  function selectAllOfKind(card: MultiCard) {
+    const cards = (me?.hand ?? []).filter((entry) => entry.kind === card.kind);
+    if (card.kind === 'ghee') {
+      gheePicked = cards.map((entry) => entry.id);
+      barterTargets = barterTargets.slice(0, gheePicked.length);
+      return;
+    }
+    selling = cards.map((entry) => entry.id);
+  }
+
+  function startHold(card: MultiCard) {
+    if (busy || !myTurn) return;
+    holdFired = false;
+    clearHold();
+    holdTimer = setTimeout(() => {
+      holdFired = true;
+      holdTimer = null;
+      selectAllOfKind(card);
+    }, 420);
+  }
 
   // ghee barter: one pot, market only
   const gheeCount = $derived((me?.hand ?? []).filter((card) => card.kind === 'ghee').length);
@@ -538,15 +567,15 @@
   {:else if !state}
     <section class="panel">
       <h2>कोड: <strong class="code">{gameId}</strong></h2>
-      <p>दो से चार खिलाड़ी खेल सकते हैं। कोड दोस्तों को भेजें।</p>
+      <p>दो से पाँच खिलाड़ी खेल सकते हैं। कोड दोस्तों को भेजें।</p>
       <aside class="rules-mini" aria-label="नियम">
         <h2>नियम</h2>
         <ul>
           <li><img src={coinImg} alt="" /><span>मोहरे + माल = अंक</span></li>
           <li><img src={cardImg('diamond')} alt="" /><span>3+ कार्ड = भाव</span></li>
           <li><img src={cardImg('leather')} alt="" /><span>एक चाल, एक काम</span></li>
-          <li><img src={gheeImg} alt="" /><span>घी = एक कार्ड</span></li>
-          <li><img src={cardImg('card-back')} alt="" /><span>15 दौर, फिर अंक</span></li>
+          <li><img src={gheeImg} alt="" /><span>दूध की बरनी = एक कार्ड</span></li>
+          <li><img src={cardImg('card-back')} alt="" /><span>12 दौर, फिर अंक</span></li>
           <li><img src={cardImg('cloth')} alt="" /><span>सबसे ज़्यादा कार्ड पहले</span></li>
         </ul>
       </aside>
@@ -559,7 +588,7 @@
                 class="bot-chip"
                 type="button"
                 title={bot.blurb}
-                disabled={busy || lobby.seats.length >= 4 || lobby.seats.some((seat) => seat.uid === botUid(bot.id))}
+                disabled={busy || lobby.seats.length >= 5 || lobby.seats.some((seat) => seat.uid === botUid(bot.id))}
                 onclick={() => addBot(bot.id)}
               >
                 {bot.name}
@@ -724,9 +753,9 @@
       {/key}
       {#if myTurn && gheePicked.length > 0}
         <div class="buybar">
-          <span>{gheePicked.length} घी चुना · बाज़ार से {barterTargets.length}/{gheePicked.length} कार्ड चुनें</span>
+          <span>{gheePicked.length} दूध की बरनी चुनी · बाज़ार से {barterTargets.length}/{gheePicked.length} कार्ड चुनें</span>
           <button disabled={busy || !canBarter} onclick={doBarter}>
-            {canBarter ? 'घी से व्यापार करें' : `${barterTargets.length}/${gheePicked.length} चुने`}
+            {canBarter ? 'बरनी से व्यापार करें' : `${barterTargets.length}/${gheePicked.length} चुने`}
           </button>
         </div>
       {/if}
@@ -766,7 +795,19 @@
                     disabled={busy || !myTurn}
                     aria-pressed={selling.includes(card.id) || gheePicked.includes(card.id)}
                     aria-label={`${KIND_NAMES[card.kind]} चुनें`}
-                    onclick={() => (card.kind === 'ghee' ? toggleGhee(card.id) : toggleSell(card))}
+                    onpointerdown={() => startHold(card)}
+                    onpointerup={clearHold}
+                    onpointerleave={clearHold}
+                    onpointercancel={clearHold}
+                    oncontextmenu={(event) => event.preventDefault()}
+                    onclick={() => {
+                      if (holdFired) {
+                        holdFired = false;
+                        return;
+                      }
+                      if (card.kind === 'ghee') toggleGhee(card.id);
+                      else toggleSell(card);
+                    }}
                   >
                     <img src={cardImg(card.kind)} alt="" />
                   </button>

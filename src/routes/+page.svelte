@@ -87,7 +87,7 @@
     <p class="eyebrow">मारवाड़ का खुला बाज़ार</p>
     <img class="hero-card" src={`${assetBase}/components/card-back.webp`} alt="" />
     <h1>{MODE_NAMES.bazaar}</h1>
-    <p class="lede">सस्ता खरीदें, महँगा बेचें, और पंद्रह दौर के बाद सबसे ज़्यादा मोहरों के साथ उठें।</p>
+    <p class="lede">सस्ता खरीदें, महँगा बेचें, और बारह दौर के बाद सबसे ज़्यादा मोहरों के साथ उठें।</p>
 
     <a
       class="rules-link"

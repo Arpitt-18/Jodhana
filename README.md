@@ -1,15 +1,15 @@
 # जोधाणा बाज़ार - Jodhana Bazaar
 
-दो से चार खिलाड़ियों का बाज़ार कार्ड खेल। ब्राउज़र में सीधे खेलें, दोस्तों के साथ।
+दो से पाँच खिलाड़ियों का बाज़ार कार्ड खेल। ब्राउज़र में सीधे खेलें, दोस्तों के साथ।
 
-A two-to-four player market card game. Play in the browser with your friends.
+A two-to-five player market card game. Play in the browser with your friends.
 
 ---
 
 ## यह क्या है / What this is
 
 **जोधाणा बाज़ार** is an original game: six goods, a shared market whose prices
-move with supply, ghee pots as barter currency, and a fixed fifteen-round match.
+move with supply, ghee pots as barter currency, and a fixed twelve-round match.
 
 It began life as a Hindi reskin of the open-source Jaipur implementation by
 Alex Nicolaou ([`anicolao/jaipur`](https://github.com/anicolao/jaipur), GPL-3.0),
@@ -56,7 +56,7 @@ them **512 × 512** WebP.
 | `cloth.webp` | बंधेज cards and tokens |
 | `spice.webp` | मिर्ची cards and tokens |
 | `leather.webp` | नमकीन cards and tokens |
-| `camel.webp` | घी की बरनी cards and the herd |
+| `camel.webp` | दूध की बरनी cards and the herd |
 | `seal.webp` | मुहर - हर जीते खेल का निशान |
 | `ghevar.webp` | विजेता की गेवर (जीत की स्क्रीन) |
 | `card-back.webp` | Deck back, hidden hands, bonus tokens |
@@ -94,22 +94,24 @@ Devanagari comes from `@fontsource/mukta` (body) and
 
 ## नियम / Rules, briefly
 
-- **Setup:** 2 players → 26 coins each. 3 players → 24. 4 players → 18. Everyone
+- **Setup:** 2 players → 26 coins each. 3 players → 24. 4 players → 18. 5 players → 15. Everyone
   gets 2 cards, and the bazaar opens with 4.
 - **Prices:** each good has two prices, भाव and महँगा. Three copies in the
   bazaar make a good cheap; fewer make it dear.
 - **Buy:** any number of cards in one action, each at the price shown.
 - **Sell:** into the bazaar, at the price shown *before* your cards land, minus
-  the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 2, छित्तर 1.
-- **Ghee:** a free barter card. You take one at a time, but you may hold several.
-  Tap the ghee mark on any bazaar card to spend one pot and take that card. It
-  cannot be sold, and it never passes to another player.
+  the dalal's cut: नमकीन 0, बंधेज 1, मिर्ची 1, चाँदी 1, सोना 1, छित्तर 2.
+- **Ghee:** a free barter card, and it never starts in the deck - the cow brings
+  it. You take one at a time, but you may hold several. Tap the ghee mark on any
+  bazaar card to spend one pot and take that card. It cannot be sold, and it
+  never passes to another player. Once a pot is spent it lands in the bazaar and
+  from then on it stays in the deck like any other card.
 - **Round:** everyone acts once. Then the whole bazaar goes back into the deck,
   the deck is reshuffled, and 8 fresh cards come out.
-- **Gaay:** two cow cards sit out of the deal. They only enter the deck at a
+- **Gaay:** three cow cards sit out of the deal. They only enter the deck at a
   round reshuffle; if one lands in the bazaar, every player gets one ghee and
   the cow leaves the game for good.
-- **End:** after 15 rounds. Every game is the same length.
+- **End:** after 12 rounds. Every game is the same length.
 - **Score:** coins, plus what your unsold goods are worth. Three or more of the
   same good counts at bhaav; fewer counts at mahanga.
 - **Turn order:** the player holding the most goods cards goes first, ties broken
@@ -169,7 +171,7 @@ balance statistics - runtime, win margin, stagnation, and how much of each good
 changed hands.
 
 ```bash
-node scripts/simulate.mjs 500          # 500 games of 15 rounds
+node scripts/simulate.mjs 500          # 500 games of 12 rounds
 ```
 
 ---

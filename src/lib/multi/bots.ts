@@ -31,7 +31,7 @@ export const BOTS: { id: BotId; name: string; blurb: string }[] = [
   { id: 'greedy', name: 'लालची सौदागर', blurb: 'तुरंत मुनाफ़ा देखता है' },
   { id: 'manipulator', name: 'भाव बदलने वाला', blurb: 'कीमतें घुमाने के लिए खरीदता है' },
   { id: 'hoarder', name: 'जमाखोर', blurb: 'महँगा माल जमा करता है' },
-  { id: 'opportunist', name: 'मौक़ापरस्त', blurb: 'घी और सस्ता माल' },
+  { id: 'opportunist', name: 'मौक़ापरस्त', blurb: 'दूध और सस्ता माल' },
   { id: 'balanced', name: 'संतुलित सौदागर', blurb: 'आज और कल, दोनों देखता है' },
   { id: 'diversifier', name: 'विविध व्यापारी', blurb: 'हर तरह का माल रखता है' }
 ];

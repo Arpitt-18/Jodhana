@@ -57,15 +57,15 @@ export interface MultiState {
 /** भाव (cheap) and महँगा (dear) price for each good. */
 export const PRICES: Record<MultiKind, [number, number]> = {
   leather: [2, 5],    // नमकीन
-  silver: [4, 8],     // छित्तर
-  spice: [6, 10],     // मिर्ची
-  cloth: [8, 12],     // बंधेज
-  gold: [10, 14],     // चाँदी
-  diamond: [13, 17],  // सोना
+  cloth: [5, 9],      // बंधेज
+  spice: [5, 9],      // मिर्ची
+  gold: [9, 13],      // चाँदी
+  diamond: [11, 15],  // सोना
+  silver: [9, 17],    // छित्तर
   gaay: [0, 0]        // गाय - बिकती नहीं
 };
 
-/** Deck composition: 43 goods + 6 ghee. */
+/** Deck composition: 43 goods + 3 cows. Ghee never starts in the deck - the cow brings it. */
 export const CARD_COUNTS: Record<MultiKind, number> = {
   leather: 10,
   cloth: 8,
@@ -73,8 +73,8 @@ export const CARD_COUNTS: Record<MultiKind, number> = {
   gold: 6,
   silver: 6,
   diamond: 5,
-  ghee: 6,
-  gaay: 2
+  ghee: 0,
+  gaay: 3
 };
 
 export const GOOD_ORDER: readonly Good[] = GOODS;
@@ -86,7 +86,8 @@ export const SETUP: Record<
 > = {
   2: { coins: 26, initial: 4, refillTo: 8, cap: 10, handEach: 2 },
   3: { coins: 24, initial: 4, refillTo: 8, cap: 10, handEach: 2 },
-  4: { coins: 18, initial: 4, refillTo: 8, cap: 10, handEach: 2 }
+  4: { coins: 18, initial: 4, refillTo: 8, cap: 10, handEach: 2 },
+  5: { coins: 15, initial: 4, refillTo: 8, cap: 10, handEach: 2 }
 };
 
 /**
@@ -98,8 +99,8 @@ export const DALAL_FEE: Record<MultiKind, number> = {
   cloth: 1,     // बंधेज
   spice: 1,     // मिर्ची
   gold: 1,      // चाँदी
-  diamond: 2,   // सोना
-  silver: 1,    // छित्तर
+  diamond: 1,   // सोना
+  silver: 2,    // छित्तर
   ghee: 0,
   gaay: 0
 };
@@ -253,16 +254,17 @@ function refillBazaar(state: MultiState): void {
   const cows = state.bazaar.filter((card) => card.kind === 'gaay');
   if (cows.length > 0) {
     state.bazaar = state.bazaar.filter((card) => card.kind !== 'gaay');
-    for (const _cow of cows) {
+    cows.forEach((cow, index) => {
       for (const player of state.players) {
         const pot = state.deck.findIndex((card) => card.kind === 'ghee');
         if (pot >= 0) {
           player.hand.push(state.deck.splice(pot, 1)[0]);
         } else {
-          player.hand.push({ id: `ghee-gaay-${state.round}-${player.uid}`, kind: 'ghee' });
+          // ghee अब गड्डी में नहीं है - गाय ही उसे देती है
+          player.hand.push({ id: `ghee-gaay-${state.round}-${index}-${player.uid}`, kind: 'ghee' });
         }
       }
-    }
+    });
     state.cowRounds.push(state.round);
     state.log.push('गाय बाज़ार में आ गई');
   }
@@ -432,7 +434,7 @@ export function createGame(
     started: true,
     finished: false,
     endMode: 'rounds',
-    maxRounds: options.rounds ?? 15,
+    maxRounds: options.rounds ?? 12,
     gameIndex,
     capacity: setup.cap,
     refillTo: setup.refillTo,
@@ -534,13 +536,13 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
         addSeat(`bot:${String(event.payload.botId)}`, event.payload.name);
         break;
       case 'multi/started':
-        if (!state && seats.length >= 2 && seats.length <= 4) {
-          const rounds = Number(event.payload.rounds ?? 15);
+        if (!state && seats.length >= 2 && seats.length <= 5) {
+          const rounds = Number(event.payload.rounds ?? 12);
           state = createGame(gameId, seats, { rounds });
         }
         break;
       case 'multi/restarted':
-        if (state && state.finished && seats.length >= 2 && seats.length <= 4) {
+        if (state && state.finished && seats.length >= 2 && seats.length <= 5) {
           history.push({
             index: state.gameIndex,
             winnerUid: state.winnerUid,
