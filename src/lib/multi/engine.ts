@@ -12,7 +12,7 @@
 export const GOODS = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'] as const;
 export type Good = (typeof GOODS)[number];
 
-export type MultiKind = Good | 'ghee' | 'gaay';
+export type MultiKind = Good | 'ghee' | 'lifafa' | 'mela' | 'mandi' | 'chori';
 
 export interface MultiCard {
   id: string;
@@ -43,10 +43,14 @@ export interface MultiState {
   players: MultiPlayer[];
   bazaar: MultiCard[];
   deck: MultiCard[];
-  /** गाय कार्ड जो अभी मेज़ पर नहीं आए - हाथ में कभी नहीं जाते */
-  cows: MultiCard[];
-  /** जिन दौरों में गाय बाज़ार में आई (एनिमेशन के लिए) */
-  cowRounds: number[];
+  /** event cards not yet in the deck - they never enter a hand */
+  eventCards: MultiCard[];
+  /** rounds where an event card fired (for animation) */
+  eventRounds: number[];
+  /** the round a mela fell in: every good sells at bhav that round */
+  melaRound: number;
+  /** what each event did, in order - the UI animates from this */
+  eventNotes: EventNote[];
   round: number;
   turnOrder: string[];
   turnIndex: number;
@@ -62,10 +66,13 @@ export const PRICES: Record<MultiKind, [number, number]> = {
   gold: [9, 13],      // चाँदी
   diamond: [11, 15],  // सोना
   silver: [9, 17],    // छित्तर
-  gaay: [0, 0]        // गाय - बिकती नहीं
+  lifafa: [0, 0],     // लिफ़ाफ़ा - बिकता नहीं
+  mela: [0, 0],       // मेला
+  mandi: [0, 0],      // मंदी
+  chori: [0, 0]       // चोरी
 };
 
-/** Deck composition: 43 goods + 3 cows. Ghee never starts in the deck - the cow brings it. */
+/** Deck composition: 43 goods + 6 ghee + 4 event cards. */
 export const CARD_COUNTS: Record<MultiKind, number> = {
   leather: 10,
   cloth: 8,
@@ -74,7 +81,10 @@ export const CARD_COUNTS: Record<MultiKind, number> = {
   silver: 6,
   diamond: 5,
   ghee: 6,
-  gaay: 3
+  lifafa: 1,
+  mela: 1,
+  mandi: 1,
+  chori: 1
 };
 
 export const GOOD_ORDER: readonly Good[] = GOODS;
@@ -102,7 +112,10 @@ export const DALAL_FEE: Record<MultiKind, number> = {
   diamond: 1,   // सोना
   silver: 2,    // छित्तर
   ghee: 0,
-  gaay: 0
+  lifafa: 0,
+  mela: 0,
+  mandi: 0,
+  chori: 0
 };
 
 /** Three copies in the bazaar make a good cheap. */
@@ -146,10 +159,24 @@ function buildDeck(gameId: string): MultiCard[] {
 }
 
 // ------------------------------------------------------------------- helpers
-export const isGood = (kind: MultiKind): kind is Good => kind !== 'ghee' && kind !== 'gaay';
+export const isEventKind = (kind: MultiKind): boolean =>
+  kind === 'lifafa' || kind === 'mela' || kind === 'mandi' || kind === 'chori';
 
-/** A cow in the bazaar gives every player this many coins. */
-export const COW_COINS = 3;
+export const isGood = (kind: MultiKind): kind is Good =>
+  kind !== 'ghee' && !isEventKind(kind);
+
+/** A lifafa in the bazaar gives every player this many coins. */
+export const LIFAFA_COINS = 5;
+
+/** One event card that fired: what it did, so the screen can show it. */
+export interface EventNote {
+  kind: MultiKind;
+  round: number;
+  /** mandi: the two goods that left the bazaar */
+  eaten?: MultiKind[];
+  /** chori: who lost their coins */
+  robbed?: string[];
+}
 
 /** A player may hold only one ghee at a time. */
 export const MAX_GHEE = 1;
@@ -160,12 +187,14 @@ export function countInBazaar(state: MultiState, kind: MultiKind): number {
 
 /** Index 0 = भाव (cheap), 1 = महँगा (dear). */
 export function priceTier(state: MultiState, kind: MultiKind): 0 | 1 {
-  if (kind === 'ghee' || kind === 'gaay') return 1;
+  if (kind === 'ghee' || isEventKind(kind)) return 1;
+  // a mela in this round: everything sells at bhav
+  if (state.melaRound === state.round) return 0;
   return countInBazaar(state, kind) >= cheapThreshold(kind) ? 0 : 1;
 }
 
 export function priceOf(state: MultiState, kind: MultiKind): number {
-  if (kind === 'ghee' || kind === 'gaay') return 0;
+  if (kind === 'ghee' || isEventKind(kind)) return 0;
   return PRICES[kind][priceTier(state, kind)];
 }
 
@@ -192,12 +221,12 @@ export function handValue(state: MultiState, uid: string): number {
   if (!player) return 0;
   const counts: Record<string, number> = {};
   for (const card of player.hand) {
-    if (card.kind === 'ghee' || card.kind === 'gaay') continue;
+    if (card.kind === 'ghee' || isEventKind(card.kind)) continue;
     counts[card.kind] = (counts[card.kind] ?? 0) + 1;
   }
   let total = 0;
   for (const card of player.hand) {
-    if (card.kind === 'ghee' || card.kind === 'gaay') continue;
+    if (card.kind === 'ghee' || isEventKind(card.kind)) continue;
     total += counts[card.kind] >= 3 ? PRICES[card.kind][0] : PRICES[card.kind][1];
   }
   return total;
@@ -241,10 +270,10 @@ function refillBazaar(state: MultiState): void {
   // lands on exactly the same order - Math.random() here would desync clients.
   state.deck.push(...state.bazaar);
   state.bazaar = [];
-  // the cows only enter the deck at a reshuffle, never at the deal
-  if (state.cows.length > 0) {
-    state.deck.push(...state.cows);
-    state.cows = [];
+  // event cards only enter the deck at a reshuffle, never at the deal
+  if (state.eventCards.length > 0) {
+    state.deck.push(...state.eventCards);
+    state.eventCards = [];
   }
   const rand = mulberry32(seedFrom(`${state.gameId}:${state.round}`));
   for (let i = state.deck.length - 1; i > 0; i -= 1) {
@@ -253,17 +282,65 @@ function refillBazaar(state: MultiState): void {
   }
   state.bazaar = state.deck.splice(0, state.refillTo);
 
-  // a cow in the bazaar: every player gets 3 coins, the cow leaves the game
-  const cows = state.bazaar.filter((card) => card.kind === 'gaay');
-  if (cows.length > 0) {
-    state.bazaar = state.bazaar.filter((card) => card.kind !== 'gaay');
-    for (const _cow of cows) {
-      for (const player of state.players) {
-        player.coins += COW_COINS;
-      }
+  // लिफ़ाफ़ा: every player gets 5 coins
+  const lifafas = state.bazaar.filter((card) => card.kind === 'lifafa');
+  if (lifafas.length > 0) {
+    state.bazaar = state.bazaar.filter((card) => card.kind !== 'lifafa');
+    for (let i = 0; i < lifafas.length; i += 1) {
+      for (const player of state.players) player.coins += LIFAFA_COINS;
+      state.eventNotes.push({ kind: 'lifafa', round: state.round });
     }
-    state.cowRounds.push(state.round);
-    state.log.push('गाय बाज़ार में आ गई');
+    state.eventRounds.push(state.round);
+    state.log.push('लिफ़ाफ़ा - सबको पाँच मोहरे');
+  }
+
+  // मेला: this round every good sells at bhav
+  const melas = state.bazaar.filter((card) => card.kind === 'mela');
+  if (melas.length > 0) {
+    state.bazaar = state.bazaar.filter((card) => card.kind !== 'mela');
+    state.melaRound = state.round;
+    for (let i = 0; i < melas.length; i += 1) {
+      state.eventNotes.push({ kind: 'mela', round: state.round });
+    }
+    state.eventRounds.push(state.round);
+    state.log.push('मेला लगा - सब सस्ता');
+  }
+
+  // मंदी: the last two goods of the bazaar go back to the deck
+  const mandis = state.bazaar.filter((card) => card.kind === 'mandi');
+  if (mandis.length > 0) {
+    state.bazaar = state.bazaar.filter((card) => card.kind !== 'mandi');
+    for (let m = 0; m < mandis.length; m += 1) {
+      const goods = state.bazaar.filter(
+        (card) =>
+          card.kind !== 'lifafa' && card.kind !== 'mela' && card.kind !== 'mandi' && card.kind !== 'chori'
+      );
+      const eaten = goods.slice(-2);
+      const take = eaten.map((card) => card.id);
+      state.bazaar = state.bazaar.filter((card) => !take.includes(card.id));
+      state.deck.push(...eaten);
+      state.eventNotes.push({ kind: 'mandi', round: state.round, eaten: eaten.map((card) => card.kind) });
+    }
+    state.eventRounds.push(state.round);
+    state.log.push('मंदी - बाज़ार से दो कार्ड हटे');
+  }
+
+  // चोरी: anyone holding more than 7 cards loses every coin
+  const choris = state.bazaar.filter((card) => card.kind === 'chori');
+  if (choris.length > 0) {
+    state.bazaar = state.bazaar.filter((card) => card.kind !== 'chori');
+    for (let c = 0; c < choris.length; c += 1) {
+      const robbed: string[] = [];
+      for (const player of state.players) {
+        if (player.hand.length > 7) {
+          player.coins = 0;
+          robbed.push(player.uid);
+        }
+      }
+      state.eventNotes.push({ kind: 'chori', round: state.round, robbed });
+    }
+    state.eventRounds.push(state.round);
+    state.log.push('चोरी - सात से ज़्यादा माल वाले के मोहरे गए');
   }
 }
 
@@ -291,7 +368,7 @@ export function canBuy(state: MultiState, uid: string, cardIds: string[]): boole
   if (!player) return false;
   const cards = cardIds.map((id) => state.bazaar.find((entry) => entry.id === id));
   if (cards.some((card) => !card)) return false;
-  if (cards.some((card) => card!.kind === 'gaay')) return false;
+  if (cards.some((card) => card!.kind === 'ghee' ? false : isEventKind(card!.kind))) return false;
   // one ghee per purchase - but you may hold several and spend them in bulk
   const gheeTaken = cards.filter((card) => card!.kind === 'ghee').length;
   if (gheeTaken > MAX_GHEE) return false;
@@ -317,7 +394,7 @@ export function buy(state: MultiState, uid: string, cardIds: string[]): MultiSta
 
 export function canSell(state: MultiState, uid: string, kind: MultiKind, cardIds: string[]): boolean {
   if (currentUid(state) !== uid) return false;
-  if (kind === 'ghee' || kind === 'gaay') return false;
+  if (kind === 'ghee' || isEventKind(kind)) return false;
   if (cardIds.length === 0) return false;
   const player = playerOf(state, uid);
   if (!player) return false;
@@ -340,7 +417,7 @@ export function barterGhee(
   const ghee = player.hand.filter((card) => card.kind === 'ghee');
   if (ghee.length < cardIds.length) return state;
   const targets = cardIds.map((id) => state.bazaar.find((card) => card.id === id));
-  if (targets.some((card) => !card || card.kind === 'ghee' || card.kind === 'gaay')) return state;
+  if (targets.some((card) => !card || card.kind === 'ghee' || isEventKind(card.kind))) return state;
 
   const next = clone(state);
   const me = playerOf(next, uid)!;
@@ -400,11 +477,11 @@ export function createGame(
   const gameIndex = options.gameIndex ?? 0;
   // every replay in the same room deals a different deck
   const deck = buildDeck(gameIndex > 0 ? `${gameId}#${gameIndex}` : gameId);
-  // the cows never go to a hand and never to the opening bazaar: they wait
+  // event cards never go to a hand and never to the opening bazaar: they wait
   // aside until a round shuffle puts them in the deck
-  const cows: MultiCard[] = [];
+  const eventCards: MultiCard[] = [];
   for (let i = deck.length - 1; i >= 0; i -= 1) {
-    if (deck[i].kind === 'gaay') cows.push(deck.splice(i, 1)[0]);
+    if (isEventKind(deck[i].kind)) eventCards.push(deck.splice(i, 1)[0]);
   }
   const players: MultiPlayer[] = seats.map((seat) => ({
     uid: seat.uid,
@@ -438,8 +515,10 @@ export function createGame(
     players,
     bazaar,
     deck,
-    cows,
-    cowRounds: [],
+    eventCards,
+    eventRounds: [],
+    melaRound: 0,
+    eventNotes: [],
     round: 1,
     turnOrder: [],
     turnIndex: 0,
@@ -469,8 +548,10 @@ function clone(state: MultiState): MultiState {
     players: state.players.map((player) => ({ ...player, hand: [...player.hand] })),
     bazaar: [...state.bazaar],
     deck: [...state.deck],
-    cows: [...state.cows],
-    cowRounds: [...state.cowRounds],
+    eventCards: [...state.eventCards],
+    eventRounds: [...state.eventRounds],
+    eventNotes: [...state.eventNotes],
+    melaRound: state.melaRound,
     turnOrder: [...state.turnOrder],
     log: [...state.log]
   };

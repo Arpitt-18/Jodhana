@@ -17,7 +17,8 @@
     PRICES,
     DALAL_FEE,
     GOOD_ORDER,
-    COW_COINS,
+    LIFAFA_COINS,
+    type EventNote,
     type MultiCard,
     type MultiKind,
     type MultiLobby
@@ -36,7 +37,10 @@
     spice: 'मिर्ची',
     leather: 'नमकीन',
     ghee: 'घी की बरनी',
-    gaay: 'गाय'
+    lifafa: 'लिफ़ाफ़ा',
+    mela: 'मेला',
+    mandi: 'मंदी',
+    chori: 'चोरी'
   };
 
   let status = $state('जुड़ रहे हैं…');
@@ -64,7 +68,7 @@
 
   /** Bot ki chaal: naya state aate hi, sirf host ka client. */
   function maybePlayBot(next: MultiLobby) {
-    if (cowStage >= 0) return;
+    if (eventStage >= 0) return;
     const board = next.state;
     if (!board) { botDebug = { ...botDebug, turn: 'no board' }; return; }
     if (board.finished) { botDebug = { ...botDebug, turn: 'finished' }; return; }
@@ -162,7 +166,6 @@
   // artwork
   const coinImg = `${assetBase}/components/coin.webp`;
   const gheeImg = `${assetBase}/components/${artFile('ghee')}.webp`;
-  const cowImg = `${assetBase}/components/${artFile('gaay')}.webp`;
   const cardBackImg = `${assetBase}/components/card-back.webp`;
   const cardImg = (kind: MultiKind) => `${assetBase}/components/${artFile(kind)}.webp`;
   const sealImg = `${assetBase}/components/seal.webp`;
@@ -266,21 +269,83 @@
   let lastRound = 0;
   let lastCoins: number | null = null;
 
-  // गाय का एनिमेशन: -1 बंद, 0..3 चरण
-  let cowStage = $state(-1);
-  let cowSeen = 0;
-  let cowInit = false;
-  const cowTimers: ReturnType<typeof setTimeout>[] = [];
+  // इवेंट कार्ड का एनिमेशन: -1 बंद, 0..3 चरण
+  let eventNote = $state<EventNote | null>(null);
+  let eventStage = $state(-1);
+  const eventQueue: EventNote[] = [];
+  let eventSeen = 0;
+  let eventInit = false;
+  const eventTimers: ReturnType<typeof setTimeout>[] = [];
+  let flyX = $state(0);
+  let flyY = $state(0);
 
-  function showCow() {
-    cowTimers.forEach(clearTimeout);
-    cowTimers.length = 0;
-    cowStage = 0;
-    cowTimers.push(setTimeout(() => (cowStage = 1), 1000));
-    cowTimers.push(setTimeout(() => (cowStage = 2), 2400));
-    cowTimers.push(setTimeout(() => (cowStage = 3), 3500));
-    cowTimers.push(setTimeout(() => (cowStage = -1), 6200));
+  /** जहाँ कार्ड उड़कर जाना है उस panel का केंद्र */
+  function flyTo(selector: string) {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    flyX = box.left + box.width / 2 - window.innerWidth / 2;
+    flyY = box.top + box.height / 2 - window.innerHeight / 2;
   }
+
+  function showEvent(note: EventNote) {
+    eventTimers.forEach(clearTimeout);
+    eventTimers.length = 0;
+    eventNote = note;
+    eventStage = 0;
+    flyX = 0;
+    flyY = 0;
+    const at = (ms: number, fn: () => void) => eventTimers.push(setTimeout(fn, ms));
+
+    const done = () => {
+      eventStage = -1;
+      if (eventQueue.length > 0) setTimeout(nextEvent, 300);
+    };
+
+    if (note.kind === 'lifafa') {
+      at(1000, () => (eventStage = 1));
+      at(2400, () => (eventStage = 2));
+      at(3500, () => (eventStage = 3));
+      at(6200, done);
+    } else if (note.kind === 'mela') {
+      at(1000, () => (eventStage = 1));
+      at(2300, () => { flyTo('#bhaav-panel'); eventStage = 2; });
+      at(3300, () => (eventStage = 3));
+      at(5800, done);
+    } else if (note.kind === 'mandi') {
+      at(1000, () => (eventStage = 1));
+      at(2300, () => (eventStage = 2));
+      at(3500, () => (eventStage = 3));
+      at(6000, done);
+    } else if (note.kind === 'chori') {
+      at(1000, () => (eventStage = 1));
+      at(2300, () => { flyTo('#players-panel'); eventStage = 2; });
+      at(3400, () => (eventStage = 3));
+      at(5800, done);
+    }
+  }
+
+  /** जो panel अभी हिलना चाहिए */
+  /** इवेंट कार्ड का रंग - वही panel के pulse में लगेगा */
+  const EVENT_RGB: Record<string, string> = {
+    lifafa: '143 231 255',
+    mela: '143 255 149',
+    mandi: '255 197 124',
+    chori: '255 162 157'
+  };
+  const pulseRgb = $derived(
+    eventNote && eventStage >= 2 ? (EVENT_RGB[eventNote.kind] ?? '201 162 39') : '201 162 39'
+  );
+
+  const pulsing = $derived(
+    eventNote && eventStage >= 2
+      ? eventNote.kind === 'mela'
+        ? 'bhaav'
+        : eventNote.kind === 'chori'
+          ? 'players'
+          : null
+      : null
+  );
 
   // bazaar selection
   let picked = $state<string[]>([]);
@@ -291,6 +356,10 @@
   const myTurn = $derived(state ? currentUid(state) === uid : false);
   const me = $derived(state?.players.find((p) => p.uid === uid) ?? null);
   const others = $derived(state?.players.filter((p) => p.uid !== uid) ?? []);
+  /** table: खुद सबसे ऊपर, फिर बाकी */
+  const tablePlayers = $derived(
+    state ? [...state.players].sort((a, b) => (a.uid === uid ? -1 : b.uid === uid ? 1 : 0)) : []
+  );
   const seatsNeeded = $derived((lobby?.seats.length ?? 0) < 2);
   const pickTotal = $derived(
     state
@@ -324,14 +393,21 @@
   });
 
   $effect(() => {
-    const rounds = state?.cowRounds ?? [];
-    if (!state) { cowInit = false; cowSeen = 0; return; }
-    // पेज दोबारा खुला हो तो पुरानी गाय दोबारा मत दिखाओ
-    if (!cowInit) { cowInit = true; cowSeen = rounds.length; return; }
-    if (rounds.length <= cowSeen) return;
-    cowSeen = rounds.length;
-    showCow();
+    const notes = state?.eventNotes ?? [];
+    if (!state) { eventInit = false; eventSeen = 0; return; }
+    // पेज दोबारा खुला हो तो पुराना इवेंट दोबारा मत दिखाओ
+    if (!eventInit) { eventInit = true; eventSeen = notes.length; return; }
+    if (notes.length <= eventSeen) return;
+    for (let i = eventSeen; i < notes.length; i += 1) eventQueue.push(notes[i]);
+    eventSeen = notes.length;
+    if (eventStage < 0) nextEvent();
   });
+
+  /** अगला इवेंट, अगर कतार में है */
+  function nextEvent() {
+    const next = eventQueue.shift();
+    if (next) showEvent(next);
+  }
 
   $effect(() => {
     const coins = me?.coins ?? null;
@@ -819,11 +895,14 @@
         {/if}
       </div>
 
-      <div class="panel">
-        <h2>बाकी व्यापारी</h2>
-        {#each others as player (player.uid)}
-          <div class="hand-row">
-            <span>{player.name}</span>
+      <div class="panel" id="players-panel" class:pulse={pulsing === 'players'} style={`--ev-rgb: ${pulseRgb}`}>
+        <h2>व्यापारी</h2>
+        {#each tablePlayers as player (player.uid)}
+          <div class="hand-row" class:me={player.uid === uid}>
+            <span>
+              {player.name}
+              {#if player.uid === uid}<strong class="you"> · आप</strong>{/if}
+            </span>
             <span class="stats">
               <span class="stat"><img src={coinImg} alt="मोहरे" />{player.coins}</span>
               <span class="cards">{player.hand.length} कार्ड</span>
@@ -833,7 +912,7 @@
       </div>
     </section>
 
-    <section class="panel">
+    <section class="panel" id="bhaav-panel" class:pulse={pulsing === 'bhaav'} style={`--ev-rgb: ${pulseRgb}`}>
         <h2>भाव</h2>
         <div class="bhaav-grid">
           {#each GOOD_ORDER as kind (kind)}
@@ -862,32 +941,66 @@
       {#if botDebug.error}<span class="err">error: {botDebug.error}</span>{/if}
     </div>
   {/if}
-  {#if cowStage >= 0 && state}
+  {#if eventNote && eventStage >= 0 && state}
     <div
-      class="cow-overlay"
-      class:lift={cowStage >= 1}
-      class:flip={cowStage >= 2}
-      class:gift={cowStage >= 3}
+      class="ev-overlay"
+      data-kind={eventNote.kind}
+      class:lift={eventStage >= 1}
+      class:flip={eventNote.kind === 'lifafa' && eventStage >= 2}
+      class:gift={eventNote.kind === 'lifafa' && eventStage >= 3}
+      class:red={eventNote.kind === 'mandi'}
+      class:fly={eventStage >= 2 && (eventNote.kind === 'mela' || eventNote.kind === 'chori')}
       role="status"
       aria-live="polite"
     >
-      <div class="cow-row">
+      <div class="ev-row">
         {#each state.bazaar as card, i (card.id)}
-          <div class="cow-mini" style={`--i:${i}`}>
+          <div class="ev-mini" style={`--i:${i}`}>
             <img src={cardImg(card.kind)} alt="" />
           </div>
         {/each}
-        <div class="cow-card">
-          <img class="cow-face cow-front" src={cowStage >= 3 ? coinImg : cowImg} alt="" />
-          <img class="cow-face cow-back" src={cardBackImg} alt="" />
+        <div class="ev-card" style={`--fx:${flyX}px; --fy:${flyY}px`}>
+          <img
+            class="ev-face ev-front"
+            src={eventNote.kind === 'lifafa' && eventStage >= 3 ? coinImg : cardImg(eventNote.kind)}
+            alt=""
+          />
+          <img class="ev-face ev-back" src={cardBackImg} alt="" />
         </div>
       </div>
-      {#if cowStage >= 3}
-        <p class="cow-line">गाय बाज़ार में आ गई</p>
-        <div class="cow-gifts">
+
+      {#if eventNote.kind === 'lifafa' && eventStage >= 3}
+        <p class="ev-line">लिफ़ाफ़ा मिला - सबको {LIFAFA_COINS} मोहरे</p>
+        <div class="ev-gifts">
           {#each state.players as player, i (player.uid)}
-            <span class="cow-gift" style={`--i:${i}`}>
-              <img src={coinImg} alt="" />{player.name} +{COW_COINS}
+            <span class="ev-gift" style={`--i:${i}`}>
+              <img src={coinImg} alt="" />{player.name} +{LIFAFA_COINS}
+            </span>
+          {/each}
+        </div>
+      {/if}
+
+      {#if eventNote.kind === 'mela' && eventStage >= 3}
+        <p class="ev-line">मेला लगा - आज सब भाव पर</p>
+      {/if}
+
+      {#if eventNote.kind === 'mandi' && eventStage >= 2}
+        <div class="ev-eaten">
+          {#each eventNote.eaten ?? [] as kind, i (kind + i)}
+            <span class="ev-eaten-card" style={`--i:${i}`}>
+              <img src={cardImg(kind)} alt="" />
+            </span>
+          {/each}
+        </div>
+        <p class="ev-line">मंदी - दो माल खा गई</p>
+      {/if}
+
+      {#if eventNote.kind === 'chori' && eventStage >= 3}
+        <p class="ev-line">चोरी - मोहरे गए</p>
+        <div class="ev-gifts">
+          {#each state.players.filter((player) => (eventNote.robbed ?? []).includes(player.uid)) as player, i (player.uid)}
+            <span class="ev-gift" style={`--i:${i}`}>
+              <img src={coinImg} alt="" />{player.name} 0
             </span>
           {/each}
         </div>
@@ -1062,51 +1175,85 @@
                pointer-events: none; max-width: 26rem; }
   .bot-debug strong { color: #ffdd84; }
   .bot-debug .err { color: #ff9d94; }
-  .cow-overlay {
+  .pulse { animation: panel-pulse 900ms ease-in-out 2; }
+  @keyframes panel-pulse {
+    0%, 100% { box-shadow: var(--shadow); }
+    50% { box-shadow: 0 0 0 3px rgb(var(--ev-rgb)), 0 0 2rem rgb(var(--ev-rgb) / 55%); }
+  }
+  .hand-row.me { font-weight: 700; }
+  .you { opacity: 0.8; font-weight: 600; }
+  .ev-overlay {
     position: fixed; inset: 0; z-index: 70; display: grid; place-content: center;
     justify-items: center; gap: 1rem; padding: 1rem;
     background: rgb(8 14 26 / 80%); backdrop-filter: blur(2px);
+    transition: background 400ms;
+    --ev-rgb: 201 162 39;
   }
-  .cow-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
-             justify-content: center; }
-  .cow-mini { width: 3.6rem; height: 3.6rem; border-radius: 8px; overflow: hidden;
-              border: 1px solid var(--line);
-              animation: cow-deal 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
-              animation-delay: calc(var(--i, 0) * 60ms); }
-  .cow-mini img { width: 100%; height: 100%; object-fit: cover; }
-  .cow-overlay.lift .cow-mini { opacity: 0; transform: scale(0.92); transition: opacity 500ms, transform 500ms; }
-  .cow-card { position: relative; width: 3.6rem; height: 3.6rem; transform-style: preserve-3d;
-              transition: width 700ms cubic-bezier(0.2, 0.8, 0.25, 1),
-                          height 700ms cubic-bezier(0.2, 0.8, 0.25, 1),
-                          transform 620ms cubic-bezier(0.2, 0.8, 0.25, 1); }
-  .cow-face { position: absolute; inset: 0; width: 100%; height: 100%;
-              object-fit: cover; border-radius: 10px; border: 2px solid var(--brass);
-              backface-visibility: hidden; }
-  .cow-back { transform: rotateY(180deg); }
-  .cow-overlay.lift .cow-card { width: 13rem; height: 13rem; }
-  .cow-overlay.lift .cow-face { border-radius: 16px; border-width: 3px;
-    box-shadow: 0 0 2.4rem rgb(201 162 39 / 70%), 0 0 5rem rgb(201 162 39 / 35%);
-    animation: cow-glow 1.5s ease-in-out infinite alternate; }
-  .cow-overlay.flip .cow-card { transform: rotateY(180deg); }
-  .cow-overlay.gift .cow-card { transform: rotateY(360deg); }
-  .cow-line { margin: 0; font-size: 1.25rem; font-weight: 700; color: #ffdd84; text-align: center; }
-  .cow-gifts { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
-  .cow-gift { display: inline-flex; align-items: center; gap: 0.35rem;
-              padding: 0.35rem 0.75rem; border-radius: 99rem;
-              background: var(--surface); color: var(--ink);
-              border: 1px solid var(--brass); font-weight: 600;
-              animation: cow-gift-in 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
-              animation-delay: calc(var(--i, 0) * 150ms); }
-  .cow-gift img { width: 1.6rem; height: 1.6rem; object-fit: cover; border-radius: 50%; }
-  @keyframes cow-deal {
+  /* हर कार्ड की अपनी चमक - उसी तस्वीर का रंग */
+  .ev-overlay[data-kind='lifafa'] { --ev-rgb: 143 231 255; }
+  .ev-overlay[data-kind='mela'] { --ev-rgb: 143 255 149; }
+  .ev-overlay[data-kind='mandi'] { --ev-rgb: 255 197 124; }
+  .ev-overlay[data-kind='chori'] { --ev-rgb: 255 162 157; }
+  /* मेला / चोरी: कार्ड panel तक उड़ता है, पर्दा हट जाता है */
+  .ev-overlay.fly { background: transparent; backdrop-filter: none; }
+  .ev-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+            justify-content: center; }
+  .ev-mini { width: 3.6rem; height: 3.6rem; border-radius: 8px; overflow: hidden;
+             border: 1px solid var(--line);
+             animation: ev-deal 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+             animation-delay: calc(var(--i, 0) * 60ms); }
+  .ev-mini img { width: 100%; height: 100%; object-fit: cover; }
+  .ev-overlay.lift .ev-mini { opacity: 0; transform: scale(0.92); transition: opacity 500ms, transform 500ms; }
+  .ev-card { position: relative; width: 3.6rem; height: 3.6rem; transform-style: preserve-3d;
+             transition: width 700ms cubic-bezier(0.2, 0.8, 0.25, 1),
+                         height 700ms cubic-bezier(0.2, 0.8, 0.25, 1),
+                         transform 620ms cubic-bezier(0.2, 0.8, 0.25, 1); }
+  .ev-face { position: absolute; inset: 0; width: 100%; height: 100%;
+             object-fit: cover; border-radius: 10px;
+             border: 2px solid rgb(var(--ev-rgb));
+             backface-visibility: hidden; }
+  .ev-back { transform: rotateY(180deg); }
+  .ev-overlay.lift .ev-card { width: 13rem; height: 13rem; }
+  .ev-overlay.lift .ev-face { border-radius: 16px; border-width: 3px;
+    box-shadow: 0 0 2.4rem rgb(var(--ev-rgb) / 70%), 0 0 5rem rgb(var(--ev-rgb) / 35%);
+    animation: ev-glow 1.5s ease-in-out infinite alternate; }
+  .ev-overlay.flip .ev-card { transform: rotateY(180deg); }
+  .ev-overlay.gift .ev-card { transform: rotateY(360deg); }
+  /* मंदी: अपने ही रंग की चमक, ज़रा तेज़ */
+  .ev-overlay.red.lift .ev-face { animation-duration: 1.1s; }
+  /* मेला / चोरी: panel तक उड़ान */
+  .ev-overlay.fly .ev-card {
+    transform: translate(var(--fx, 0), var(--fy, 0)) scale(0.5) rotate(-8deg);
+  }
+  .ev-overlay.fly .ev-face { animation: none; }
+  .ev-line { margin: 0; font-size: 1.25rem; font-weight: 700;
+             color: rgb(var(--ev-rgb)); text-align: center; }
+  .ev-gifts { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
+  .ev-gift { display: inline-flex; align-items: center; gap: 0.35rem;
+             padding: 0.35rem 0.75rem; border-radius: 99rem;
+             background: var(--surface); color: var(--ink);
+             border: 1px solid rgb(var(--ev-rgb)); font-weight: 600;
+             animation: ev-gift-in 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+             animation-delay: calc(var(--i, 0) * 150ms); }
+  .ev-gift img { width: 1.6rem; height: 1.6rem; object-fit: cover; border-radius: 50%; }
+  .ev-eaten { display: flex; gap: 0.6rem; justify-content: center; }
+  .ev-eaten-card { width: 3rem; height: 3rem; border-radius: 8px; overflow: hidden;
+                   border: 1px solid rgb(var(--ev-rgb)); animation: ev-eaten 700ms ease-in both;
+                   animation-delay: calc(var(--i, 0) * 140ms); }
+  .ev-eaten-card img { width: 100%; height: 100%; object-fit: cover; }
+  @keyframes ev-deal {
     from { opacity: 0; transform: translateY(-0.7rem) scale(0.9); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
-  @keyframes cow-glow {
-    from { box-shadow: 0 0 1.6rem rgb(201 162 39 / 55%), 0 0 3.5rem rgb(201 162 39 / 25%); }
-    to { box-shadow: 0 0 3rem rgb(201 162 39 / 85%), 0 0 6rem rgb(201 162 39 / 45%); }
+  @keyframes ev-glow {
+    from { box-shadow: 0 0 1.6rem rgb(var(--ev-rgb) / 55%), 0 0 3.5rem rgb(var(--ev-rgb) / 25%); }
+    to { box-shadow: 0 0 3rem rgb(var(--ev-rgb) / 85%), 0 0 6rem rgb(var(--ev-rgb) / 45%); }
   }
-  @keyframes cow-gift-in {
+  @keyframes ev-eaten {
+    from { opacity: 0; transform: translateY(1.4rem) scale(1.25); }
+    to { opacity: 1; transform: translateY(0) scale(0.85); }
+  }
+  @keyframes ev-gift-in {
     from { opacity: 0; transform: translateY(0.6rem) scale(0.9); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }

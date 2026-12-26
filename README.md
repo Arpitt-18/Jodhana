@@ -58,6 +58,10 @@ them **512 × 512** WebP.
 | `leather.webp` | नमकीन cards and tokens |
 | `camel.webp` | घी की बरनी cards and the herd |
 | `seal.webp` | मुहर - हर जीते खेल का निशान |
+| `lifafa.webp` | लिफ़ाफ़ा event card |
+| `mela.webp` | मेला event card |
+| `mandi.webp` | मंदी event card |
+| `chori.webp` | चोरी event card |
 | `card-back.webp` | Deck back, hidden hands, bonus tokens |
 | `coin.webp` | Coin icon in Jodhana Bazaar |
 
@@ -105,9 +109,13 @@ Devanagari comes from `@fontsource/mukta` (body) and
   and take that card. It cannot be sold, and it never passes to another player.
 - **Round:** everyone acts once. Then the whole bazaar goes back into the deck,
   the deck is reshuffled, and 8 fresh cards come out.
-- **Gaay:** three cow cards sit out of the deal. They only enter the deck at a
-  round reshuffle; if one lands in the bazaar, every player gets 3 coins and the
-  cow leaves the game for good.
+- **Event cards:** four cards - लिफ़ाफ़ा, मेला, मंदी, चोरी - sit out of the deal.
+  They only enter the deck at a round reshuffle. If one lands in the bazaar it
+  fires at once and leaves the game:
+  - **लिफ़ाफ़ा** - every player gets 5 coins
+  - **मेला** - every good sells at bhav for that round
+  - **मंदी** - the last two goods in the bazaar go back to the deck
+  - **चोरी** - anyone holding more than 7 cards loses all their coins
 - **End:** after 12 rounds. Every game is the same length.
 - **Score:** coins, plus what your unsold goods are worth. Three or more of the
   same good counts at bhaav; fewer counts at mahanga.
