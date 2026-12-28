@@ -49,6 +49,8 @@ export interface MultiState {
   eventRounds: number[];
   /** the round a mela fell in: every good sells at bhav that round */
   melaRound: number;
+  /** whether this game uses the event cards at all */
+  events: boolean;
   /** what each event did, in order - the UI animates from this */
   eventNotes: EventNote[];
   round: number;
@@ -471,17 +473,22 @@ export function sell(
 export function createGame(
   gameId: string,
   seats: { uid: string; name: string }[],
-  options: { rounds?: number; gameIndex?: number } = {}
+  options: { rounds?: number; gameIndex?: number; events?: boolean } = {}
 ): MultiState {
   const setup = SETUP[seats.length] ?? SETUP[3];
   const gameIndex = options.gameIndex ?? 0;
+  const withEvents = options.events !== false;
   // every replay in the same room deals a different deck
   const deck = buildDeck(gameIndex > 0 ? `${gameId}#${gameIndex}` : gameId);
   // event cards never go to a hand and never to the opening bazaar: they wait
   // aside until a round shuffle puts them in the deck
   const eventCards: MultiCard[] = [];
   for (let i = deck.length - 1; i >= 0; i -= 1) {
-    if (isEventKind(deck[i].kind)) eventCards.push(deck.splice(i, 1)[0]);
+    if (isEventKind(deck[i].kind)) {
+      const card = deck.splice(i, 1)[0];
+      // a game without events drops the cards entirely
+      if (withEvents) eventCards.push(card);
+    }
   }
   const players: MultiPlayer[] = seats.map((seat) => ({
     uid: seat.uid,
@@ -519,6 +526,7 @@ export function createGame(
     eventRounds: [],
     melaRound: 0,
     eventNotes: [],
+    events: withEvents,
     round: 1,
     turnOrder: [],
     turnIndex: 0,
@@ -552,6 +560,7 @@ function clone(state: MultiState): MultiState {
     eventRounds: [...state.eventRounds],
     eventNotes: [...state.eventNotes],
     melaRound: state.melaRound,
+    events: state.events,
     turnOrder: [...state.turnOrder],
     log: [...state.log]
   };
@@ -578,6 +587,8 @@ export interface MultiLobby {
   state: MultiState | null;
   /** every finished game in this room, oldest first */
   history: RoomGameResult[];
+  /** what the host chose for the next game */
+  options: { events: boolean };
 }
 
 /**
@@ -589,6 +600,7 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
   const history: RoomGameResult[] = [];
   let hostUid: string | null = null;
   let state: MultiState | null = null;
+  const options = { events: true };
 
   const addSeat = (uid: string, name: unknown) => {
     if (!seats.some((seat) => seat.uid === uid)) {
@@ -613,10 +625,19 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
       case 'multi/bot-added':
         addSeat(`bot:${String(event.payload.botId)}`, event.payload.name);
         break;
+      case 'multi/option':
+        options.events = event.payload.events !== false;
+        break;
+      case 'multi/left': {
+        const index = seats.findIndex((seat) => seat.uid === event.actorUid);
+        if (index >= 0 && event.actorUid !== hostUid) seats.splice(index, 1);
+        break;
+      }
       case 'multi/started':
         if (!state && seats.length >= 2 && seats.length <= 5) {
           const rounds = Number(event.payload.rounds ?? 12);
-          state = createGame(gameId, seats, { rounds });
+          const events = event.payload.events === undefined ? options.events : event.payload.events !== false;
+          state = createGame(gameId, seats, { rounds, events });
         }
         break;
       case 'multi/restarted':
@@ -632,7 +653,9 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
           });
           state = createGame(gameId, seats, {
             rounds: state.maxRounds,
-            gameIndex: state.gameIndex + 1
+            gameIndex: state.gameIndex + 1,
+            // the host may have switched the mode at the score screen
+            events: options.events
           });
         }
         break;
@@ -672,5 +695,5 @@ export function reduceMulti(gameId: string, events: MultiEvent[]): MultiLobby {
     }
   }
 
-  return { gameId, hostUid, seats, started: Boolean(state), state, history };
+  return { gameId, hostUid, seats, started: Boolean(state), state, history, options };
 }

@@ -107,11 +107,17 @@ the same GPL-3.0 licence.
 
 ## Audio
 
-- **Landing music**: "Desert Rajasthan Folk Music" by **Alex Morgan**
-  (alex-morgan), used under the Pixabay Content License. Re-encoded to 96 kbps
-  mono for the web; the composition is unchanged.
-- **Sound effects** (`card`, `ghee`, `coin`): synthesised for this project by
-  `scripts/make_sounds.py`. No third-party samples.
+- **Landing music** (`home.mp3`): "Indians singing in Pushkar" (freesound_community,
+  freesound.org). Re-encoded to 96 kbps mono for the web.
+- **Event clips** (each plays only while its animation runs, faded out over the
+  last second):
+  - `mela.mp3` - "Indian Nights Stinger" by kaazoom (Pixabay)
+  - `lifafa.mp3` - "Dhol Beats" by misterminocha (Pixabay)
+  - `mandi.mp3` - "Indian Beats 3" by pankajsethjmt (Pixabay)
+  - `chori.mp3` - "Indian Temple Bell" (freesound_community, freesound.org)
+  Trimmed to 8 s and re-encoded to 96 kbps mono.
+- **Sound effects** (`card`, `ghee`, `coin`, `buzzer`, `win`): synthesised for
+  this project by `scripts/make_sounds.py`. No third-party samples.
 
 ---
 

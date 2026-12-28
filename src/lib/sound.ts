@@ -8,14 +8,29 @@
  */
 import { assets } from '$app/paths';
 
-export type SoundName = 'home' | 'card' | 'ghee' | 'coin' | 'win';
+export type SoundName =
+  | 'home'
+  | 'card'
+  | 'ghee'
+  | 'coin'
+  | 'win'
+  | 'buzzer'
+  | 'lifafa'
+  | 'mela'
+  | 'mandi'
+  | 'chori';
 
 const FILES: Record<SoundName, string> = {
   home: `${assets}/audio/home.mp3`,
   card: `${assets}/audio/card.wav`,
   ghee: `${assets}/audio/ghee.wav`,
   coin: `${assets}/audio/coin.wav`,
-  win: `${assets}/audio/win.wav`
+  win: `${assets}/audio/win.wav`,
+  buzzer: `${assets}/audio/buzzer.wav`,
+  lifafa: `${assets}/audio/lifafa.mp3`,
+  mela: `${assets}/audio/mela.mp3`,
+  mandi: `${assets}/audio/mandi.mp3`,
+  chori: `${assets}/audio/chori.mp3`
 };
 
 /** Home and win are long and rarely retriggered; the rest are fired in bursts. */
@@ -77,6 +92,48 @@ export function stopHome(): void {
   if (!homeTrack) return;
   homeTrack.pause();
   homeTrack.currentTime = 0;
+}
+
+/** Event clips: one at a time, fading out over a second at the end. */
+let eventClip: { audio: HTMLAudioElement; timer: ReturnType<typeof setInterval> | null } | null = null;
+
+export function playEvent(name: SoundName, volume = 0.5): void {
+  if (muted || !armed || typeof Audio === 'undefined') return;
+  stopEvent(0);
+  const audio = new Audio(FILES[name]);
+  audio.volume = volume;
+  void audio.play().catch(() => {
+    /* blocked or interrupted: the animation still runs */
+  });
+  eventClip = { audio, timer: null };
+}
+
+/** Fade the event clip out over `ms` and stop it. */
+export function stopEvent(ms = 1000): void {
+  if (!eventClip) return;
+  const { audio } = eventClip;
+  if (eventClip.timer) clearInterval(eventClip.timer);
+  if (ms <= 0) {
+    audio.pause();
+    audio.currentTime = 0;
+    eventClip = null;
+    return;
+  }
+  const start = audio.volume;
+  const steps = Math.max(1, Math.round(ms / 50));
+  let i = 0;
+  const timer = setInterval(() => {
+    i += 1;
+    const left = Math.max(0, 1 - i / steps);
+    audio.volume = start * left;
+    if (i >= steps) {
+      clearInterval(timer);
+      audio.pause();
+      audio.currentTime = 0;
+      eventClip = null;
+    }
+  }, 50);
+  eventClip.timer = timer;
 }
 
 export function play(name: SoundName, volume = 0.55): void {

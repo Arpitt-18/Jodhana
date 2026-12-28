@@ -25,6 +25,8 @@ export type GameEventType =
   | 'multi/restarted'
   | 'multi/bot-added'
   | 'multi/passed'
+  | 'multi/option'
+  | 'multi/left'
   | 'multi/offered'
   | 'multi/accepted'
   | 'multi/declined';

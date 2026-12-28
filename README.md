@@ -109,6 +109,8 @@ Devanagari comes from `@fontsource/mukta` (body) and
   and take that card. It cannot be sold, and it never passes to another player.
 - **Round:** everyone acts once. Then the whole bazaar goes back into the deck,
   the deck is reshuffled, and 8 fresh cards come out.
+- **Event cards (optional):** the host picks in the lobby whether the four event
+  cards are in play; a plain game leaves them out entirely.
 - **Event cards:** four cards - लिफ़ाफ़ा, मेला, मंदी, चोरी - sit out of the deal.
   They only enter the deck at a round reshuffle. If one lands in the bazaar it
   fires at once and leaves the game:
@@ -248,3 +250,19 @@ Built on the shoulders of [anicolao/jaipur](https://github.com/anicolao/jaipur)
 by Alex Nicolaou (GPL-3.0), whose rules engine, event model and market screens
 this project started from. The deck and the market idea trace further back to
 *Jaipur* by Sébastien Pauchon, published by Space Cowboys. Thank you to both.
+
+---
+
+## LAN / WiFi खेल
+
+The game also runs without internet: the Android app (`android/`) starts a tiny
+HTTP server on the phone, and everyone on the same WiFi opens
+`http://<phone-ip>:8080` in their browser.
+
+- `src/lib/lan.ts` - the LAN repository (same interface as the Firestore one)
+- `scripts/lan-server.mjs` - the same server in Node, for a laptop (`npm run lan`)
+- `android/` - the app: menu (ऑनलाइन / ऑफ़लाइन), WebView + `LanServer.java`,
+  built by `android/build-apk.sh`
+
+The page notices it is being served by a LAN server (`GET /api/ping`) and swaps
+Firebase for the local relay. The engine and the reducer do not change.

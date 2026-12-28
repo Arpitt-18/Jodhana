@@ -145,14 +145,43 @@
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
-    width: min(30rem, 100%);
+    width: min(29rem, 100%);
     padding: clamp(1.4rem, 5vw, 2.4rem);
-    border: 1px solid var(--line);
+    border: 1px solid rgb(255 221 132 / 22%);
     border-radius: 1.6rem;
-    background: var(--surface-soft);
+    background: #133c6c;
+    color: #ffdd84;
     box-shadow: var(--shadow-lg);
     text-align: center;
   }
+
+  /* the intro card has its own fixed colours, light or dark theme */
+  .hero h1,
+  .hero .lede,
+  .hero label,
+  .hero .hint { color: #ffdd84; }
+  .hero .eyebrow { color: #ffdd84; opacity: 0.75; }
+  .hero input {
+    background: #0f2f57;
+    border-color: rgb(255 221 132 / 30%);
+    color: #ffdd84;
+  }
+  .hero input::placeholder { color: rgb(255 221 132 / 55%); }
+  .hero button,
+  .hero button.secondary {
+    background: #234a79;
+    color: #ffdd84;
+    border-color: rgb(255 221 132 / 25%);
+  }
+  .hero .rules-link {
+    background: rgb(255 221 132 / 12%);
+    border-color: #ffdd84;
+    color: #ffdd84;
+  }
+  .hero .rules-link:hover { background: rgb(255 221 132 / 22%); }
+  .hero .split::before,
+  .hero .split::after { background: rgb(255 221 132 / 25%); }
+  .hero .credit { color: #ffdd84; }
 
   .theme-toggle {
     position: fixed;

@@ -14,6 +14,7 @@
     scoreOf,
     handValue,
     canSell,
+    canBuy,
     PRICES,
     DALAL_FEE,
     GOOD_ORDER,
@@ -27,7 +28,8 @@
   import { doc, setDoc } from 'firebase/firestore';
   import { buildTelemetry, countEvent, emptyCounters } from '$lib/telemetry';
   import { BOTS, botMove, botName, botUid, isBotUid, type BotId } from '$lib/multi/bots';
-  import { arm, play } from '$lib/sound';
+  import { lanInfo, lanUid, lanRoomExists, createLanRepository } from '$lib/lan';
+  import { arm, play, playEvent, stopEvent } from '$lib/sound';
 
   const KIND_NAMES: Record<MultiKind, string> = {
     diamond: 'सोना',
@@ -52,6 +54,11 @@
   let busy = $state(false);
   let error = $state('');
   let repository: GameRepository | null = null;
+
+  // LAN mode: the page is being served by the local server (the Android app or
+  // scripts/lan-server.mjs), so there is no Firebase at all.
+  let lan = $state(false);
+  let lanUrl = $state('');
 
   const ROUNDS = 12;
 
@@ -165,6 +172,7 @@
 
   // artwork
   const coinImg = `${assetBase}/components/coin.webp`;
+  const coinsImg = `${assetBase}/components/coins.webp`;
   const gheeImg = `${assetBase}/components/${artFile('ghee')}.webp`;
   const cardBackImg = `${assetBase}/components/card-back.webp`;
   const cardImg = (kind: MultiKind) => `${assetBase}/components/${artFile(kind)}.webp`;
@@ -299,28 +307,36 @@
 
     const done = () => {
       eventStage = -1;
+      stopEvent(0);
       if (eventQueue.length > 0) setTimeout(nextEvent, 300);
     };
+
+    // each event card has its own clip; it fades out over the last second
+    playEvent(note.kind as 'lifafa' | 'mela' | 'mandi' | 'chori');
 
     if (note.kind === 'lifafa') {
       at(1000, () => (eventStage = 1));
       at(2400, () => (eventStage = 2));
       at(3500, () => (eventStage = 3));
+      at(5200, () => stopEvent(1000));
       at(6200, done);
     } else if (note.kind === 'mela') {
       at(1000, () => (eventStage = 1));
       at(2300, () => { flyTo('#bhaav-panel'); eventStage = 2; });
-      at(3300, () => (eventStage = 3));
+      at(3300, () => { eventStage = 3; play('card'); });
+      at(4800, () => stopEvent(1000));
       at(5800, done);
     } else if (note.kind === 'mandi') {
       at(1000, () => (eventStage = 1));
       at(2300, () => (eventStage = 2));
       at(3500, () => (eventStage = 3));
+      at(5000, () => stopEvent(1000));
       at(6000, done);
     } else if (note.kind === 'chori') {
       at(1000, () => (eventStage = 1));
       at(2300, () => { flyTo('#players-panel'); eventStage = 2; });
-      at(3400, () => (eventStage = 3));
+      at(3400, () => { eventStage = 3; play('card'); });
+      at(4800, () => stopEvent(1000));
       at(5800, done);
     }
   }
@@ -443,9 +459,13 @@
 
   onMount(async () => {
     try {
-      const services = await initializeFirebase();
-      uid = services.auth.currentUser?.uid ?? '';
-      if (!uid) throw new Error('साइन-इन नहीं हो सका');
+      // LAN mode if this page is being served by the local server
+      const info = await lanInfo();
+      if (info) {
+        lan = true;
+        lanUrl = info.url ?? '';
+      }
+      const db = await backend();
       const presetName = $page.url.searchParams.get('name') ?? '';
       if (presetName) displayName = presetName;
       if ($page.url.searchParams.get('new') === '1' && presetName) {
@@ -456,7 +476,7 @@
       if (requested && isRoomCode(normalizeRoomCode(requested))) {
         codeInput = normalizeRoomCode(requested);
         gameId = codeInput;
-        await attach(codeInput, services.db);
+        await attach(codeInput, db);
         if (presetName) {
           await repository!.append('multi/joined', { name: presetName });
         }
@@ -464,13 +484,25 @@
       status = '';
     } catch (cause) {
       status = '';
-      error = cause instanceof Error ? cause.message : 'Firebase उपलब्ध नहीं';
+      error = cause instanceof Error ? cause.message : 'खेल से नहीं जुड़ सके';
     }
   });
 
-  async function attach(id: string, db: Parameters<typeof createGameRepository>[0]) {
+  /** Firebase when online, or nothing at all in LAN mode. */
+  async function backend(): Promise<Parameters<typeof createGameRepository>[0] | null> {
+    if (lan) {
+      uid = lanUid();
+      return null;
+    }
+    const services = await initializeFirebase();
+    uid = services.auth.currentUser?.uid ?? '';
     if (!uid) throw new Error('साइन-इन नहीं हो सका');
-    repository = createGameRepository(db, id, uid);
+    return services.db;
+  }
+
+  async function attach(id: string, db: Parameters<typeof createGameRepository>[0] | null) {
+    if (!uid) throw new Error('साइन-इन नहीं हो सका');
+    repository = lan || !db ? createLanRepository(id, uid) : createGameRepository(db, id, uid);
     firestoreDb = db;
     repository.subscribe(
       (events) => {
@@ -502,14 +534,12 @@
     if (!displayName.trim() || busy) return;
     busy = true; error = '';
     try {
-      const services = await initializeFirebase();
-      uid = services.auth.currentUser?.uid ?? '';
-      if (!uid) throw new Error('साइन-इन नहीं हो सका');
+      const db = await backend();
       let code = generateRoomCode();
       let tries = 0;
-      while (tries < 8 && (await gameRoomExists(services.db, code))) { code = generateRoomCode(); tries += 1; }
+      while (tries < 8 && (lan ? await lanRoomExists(code) : await gameRoomExists(db!, code))) { code = generateRoomCode(); tries += 1; }
       gameId = code;
-      await attach(code, services.db);
+      await attach(code, db);
       await repository!.append('multi/created', { name: displayName.trim() });
       // ?bot=<id> seedha ek bot ke saath khel shuru karta hai (tutorial se aata hai)
       const wanted = $page.url.searchParams.get('bot');
@@ -527,10 +557,8 @@
     if (!displayName.trim() || !isRoomCode(code) || busy) return;
     busy = true; error = '';
     try {
-      const services = await initializeFirebase();
-      uid = services.auth.currentUser?.uid ?? '';
-      if (!uid) throw new Error('साइन-इन नहीं हो सका');
-      const kind = await roomKind(services.db, code);
+      const db = await backend();
+      const kind = lan ? ((await lanRoomExists(code)) ? 'bazaar' : 'empty') : await roomKind(db!, code);
       if (kind === 'empty') throw new Error('यह गेम कोड मौजूद नहीं है - कोड जाँचें');
       if (kind === 'classic') {
         busy = false;
@@ -538,7 +566,7 @@
         return;
       }
       gameId = code;
-      await attach(code, services.db);
+      await attach(code, db);
       await repository!.append('multi/joined', { name: displayName.trim() });
     } catch (cause) { error = cause instanceof Error ? cause.message : 'खेल में नहीं जुड़ सके'; }
     busy = false;
@@ -551,12 +579,43 @@
     busy = false;
   }
 
+  async function setEventsMode(withEvents: boolean) {
+    if (busy || !repository) return;
+    busy = true;
+    await repository.append('multi/option', { events: withEvents });
+    busy = false;
+  }
+
+  async function leaveRoom() {
+    if (busy || !repository) return;
+    busy = true;
+    await repository.append('multi/left', {});
+    busy = false;
+    goto('/');
+  }
+
   function togglePick(id: string) {
+    if (!state) return;
+    const card = state.bazaar.find((entry) => entry.id === id);
+    // one ghee per purchase: a second one is a wrong move, so cancel it
+    const holdsGheePick = picked.some(
+      (entry) => state.bazaar.find((card) => card.id === entry)?.kind === 'ghee'
+    );
+    if (card?.kind === 'ghee' && !picked.includes(id) && holdsGheePick) {
+      play('buzzer');
+      return;
+    }
     picked = picked.includes(id) ? picked.filter((entry) => entry !== id) : [...picked, id];
   }
 
   async function buyPicked() {
-    if (busy || !myTurn || picked.length === 0) return;
+    if (busy || !myTurn || picked.length === 0 || !state) return;
+    if (!canBuy(state, uid, picked)) {
+      // a move the engine will not take - buzz and drop the selection
+      play('buzzer');
+      picked = [];
+      return;
+    }
     busy = true;
     const boughtKinds = picked.map(
       (id) => state?.bazaar.find((card) => card.id === id)?.kind ?? 'ghee'
@@ -572,6 +631,8 @@
     const kindOf = (id: string) => me?.hand.find((entry) => entry.id === id)?.kind;
     const current = selling.length > 0 ? kindOf(selling[0]) : null;
     if (current && card.kind !== current) {
+      // one kind per sale: mixing two is a wrong move
+      play('buzzer');
       selling = [card.id];
       return;
     }
@@ -643,6 +704,12 @@
     <section class="panel">
       <h2>कोड: <strong class="code">{gameId}</strong></h2>
       <p>दो से पाँच खिलाड़ी खेल सकते हैं। कोड दोस्तों को भेजें।</p>
+      {#if lan && lanUrl}
+        <p class="lan-url">
+          LAN पर खेल रहे हैं — दूसरे फ़ोन उसी WiFi पर यह पता खोलें:
+          <strong>{lanUrl}</strong>
+        </p>
+      {/if}
       <aside class="rules-mini" aria-label="नियम">
         <h2>नियम</h2>
         <ul>
@@ -654,7 +721,30 @@
           <li><img src={cardImg('cloth')} alt="" /><span>सबसे ज़्यादा कार्ड पहले</span></li>
         </ul>
       </aside>
-      {#if lobby.hostUid === uid && !lobby.started}
+      {#if lobby.hostUid === uid && (!lobby.started || state?.finished)}
+        <div class="bots">
+          <p class="bots-head">इवेंट कार्ड</p>
+          <div class="bot-row">
+            <button
+              class="bot-chip"
+              class:on={lobby.options.events}
+              type="button"
+              disabled={busy}
+              onclick={() => setEventsMode(true)}
+            >
+              हाँ - लिफ़ाफ़ा, मेला, मंदी, चोरी
+            </button>
+            <button
+              class="bot-chip"
+              class:on={!lobby.options.events}
+              type="button"
+              disabled={busy}
+              onclick={() => setEventsMode(false)}
+            >
+              नहीं - सादा खेल
+            </button>
+          </div>
+        </div>
         <div class="bots">
           <p class="bots-head">बॉट जोड़ें</p>
           <div class="bot-row">
@@ -675,6 +765,9 @@
       <ul class="seats">
         {#each lobby.seats as seat}<li>{seat.name}</li>{/each}
       </ul>
+      {#if lobby.hostUid !== uid && !lobby.started}
+        <p class="bots-head">इवेंट कार्ड: {lobby.options.events ? 'हाँ' : 'नहीं'}</p>
+      {/if}
       {#if lobby.hostUid === uid}
         <button disabled={busy || seatsNeeded} onclick={startGame}>
           {seatsNeeded ? `अभी ${lobby.seats.length} खिलाड़ी · कम से कम 2 चाहिए` : 'खेल शुरू करें'}
@@ -718,10 +811,15 @@
           </div>
         {/each}
 
+        <p class="join-hint">
+          कोड: <strong class="code">{gameId}</strong> · दोस्त इसी कोड से अगले खेल में जुड़ सकते हैं
+        </p>
+
         <div class="row replay">
           {#if lobby.hostUid === uid}
             <button disabled={busy} onclick={playAgain}>फिर खेलें</button>
           {:else}
+            <button class="ghost" disabled={busy} onclick={leaveRoom}>छोड़ो</button>
             <span class="wait">मेज़बान के फिर खेलने का इंतज़ार…</span>
           {/if}
         </div>
@@ -962,7 +1060,7 @@
         <div class="ev-card" style={`--fx:${flyX}px; --fy:${flyY}px`}>
           <img
             class="ev-face ev-front"
-            src={eventNote.kind === 'lifafa' && eventStage >= 3 ? coinImg : cardImg(eventNote.kind)}
+            src={eventNote.kind === 'lifafa' && eventStage >= 3 ? coinsImg : cardImg(eventNote.kind)}
             alt=""
           />
           <img class="ev-face ev-back" src={cardBackImg} alt="" />
@@ -1120,6 +1218,11 @@
               background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem;
               cursor: pointer; }
   .bot-chip:disabled { opacity: 0.4; cursor: not-allowed; }
+  .bot-chip.on { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+  .join-hint { margin: 0.4rem 0 0; font-size: 0.9rem; opacity: 0.85; }
+  .lan-url { margin: 0.4rem 0 0; font-size: 0.92rem; opacity: 0.9; }
+  .lan-url strong { word-break: break-all; }
+  .ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
   .bot-chip:hover:not(:disabled) { border-color: var(--brass); }
   .name-line { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
   .seals { display: inline-flex; gap: 0.15rem; }

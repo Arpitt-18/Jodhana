@@ -131,3 +131,11 @@ for note, start, gain in ((293.66, 0.00, 0.9), (369.99, 0.13, 0.9), (440.00, 0.2
 shimmer = bell(1174.66, 2.2, partials=((1.0, 0.3), (2.0, 0.18), (3.0, 0.1)), decay=0.9)
 win[: len(shimmer)] += shimmer * 0.35
 write("win.wav", win * 0.75)
+
+# ---------------------------------------------------------------- buzzer
+# A wrong move: a short flat buzz, low and dull.
+n = int(0.30 * SR)
+t = np.arange(n) / SR
+buzz_wave = np.sign(np.sin(2 * np.pi * 148 * t)) * 0.6 + np.sign(np.sin(2 * np.pi * 151 * t)) * 0.4
+buzz = buzz_wave * np.clip(np.minimum(t / 0.01, (0.30 - t) / 0.06), 0, 1)
+write("buzzer.wav", buzz * 0.32)
