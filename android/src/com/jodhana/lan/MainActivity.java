@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setGravity(Gravity.CENTER);
-    root.setBackgroundColor(0xFF133C6C);
+    root.setBackgroundColor(0xFF0E3157);
     root.setPadding(dp(28), dp(28), dp(28), dp(28));
 
     TextView title = new TextView(this);
@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
   /** Offline: host this phone, or join one that is hosting. */
   private void showOffline() {
     ScrollView scroll = new ScrollView(this);
-    scroll.setBackgroundColor(0xFF133C6C);
+    scroll.setBackgroundColor(0xFF0E3157);
 
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
       settings.setMediaPlaybackRequiresUserGesture(false);
       settings.setAllowFileAccess(false);
       web.setWebViewClient(new WebViewClient());
-      web.setBackgroundColor(0xFF133C6C);
+      web.setBackgroundColor(0xFF0E3157);
     }
     web.loadUrl(url);
     setContentView(web);

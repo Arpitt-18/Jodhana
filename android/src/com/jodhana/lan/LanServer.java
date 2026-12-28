@@ -93,10 +93,8 @@ public class LanServer {
       client.setSoTimeout(15000);
       InputStream in = client.getInputStream();
       OutputStream out = client.getOutputStream();
-      BufferedReader reader =
-          new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
 
-      String requestLine = reader.readLine();
+      String requestLine = readLine(in);
       if (requestLine == null) {
         client.close();
         return;
@@ -111,7 +109,7 @@ public class LanServer {
 
       int contentLength = 0;
       String header;
-      while ((header = reader.readLine()) != null && header.length() > 0) {
+      while ((header = readLine(in)) != null && header.length() > 0) {
         String lower = header.toLowerCase(Locale.ROOT);
         if (lower.startsWith("content-length:")) {
           try {
@@ -121,16 +119,19 @@ public class LanServer {
         }
       }
 
+      // Content-Length is in BYTES. A Hindi name is 3 bytes per letter, so the
+      // body must be read as bytes and decoded once at the end - reading
+      // `contentLength` chars would wait forever for characters that never come.
       String body = "";
       if (contentLength > 0) {
-        char[] buf = new char[contentLength];
+        byte[] buf = new byte[contentLength];
         int read = 0;
         while (read < contentLength) {
-          int n = reader.read(buf, read, contentLength - read);
+          int n = in.read(buf, read, contentLength - read);
           if (n < 0) break;
           read += n;
         }
-        body = new String(buf, 0, read);
+        body = new String(buf, 0, read, StandardCharsets.UTF_8);
       }
 
       String path = target;
@@ -150,6 +151,18 @@ public class LanServer {
       } catch (IOException ignored) {
       }
     }
+  }
+
+  /** One header line, read as bytes and decoded as UTF-8. */
+  private static String readLine(InputStream in) throws IOException {
+    java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream();
+    int b;
+    while ((b = in.read()) != -1) {
+      if (b == '\n') break;
+      if (b != '\r') line.write(b);
+    }
+    if (b == -1 && line.size() == 0) return null;
+    return new String(line.toByteArray(), StandardCharsets.UTF_8);
   }
 
   // ---------------------------------------------------------------------- api

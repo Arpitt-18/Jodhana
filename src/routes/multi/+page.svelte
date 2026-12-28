@@ -71,6 +71,7 @@
   let firestoreDb: Parameters<typeof createGameRepository>[0] | null = null;
 
   let lastBotTurn = '';
+  let lastBotAt = 0;
   let botDebug = $state({ turn: '—', host: '—', key: '—', sent: 0, error: '' });
 
   /** Bot ki chaal: naya state aate hi, sirf host ka client. */
@@ -87,10 +88,15 @@
 
     const key = `${board.gameIndex}:${board.round}:${board.turnIndex}:${turn}`;
     botDebug = { ...botDebug, key };
-    if (lastBotTurn === key) return;
-    lastBotTurn = key;
 
-    const move = botMove(board, turn);
+    // the same bot turn is still waiting: give the move a moment to land, then
+    // assume the engine would not take it and pass the turn instead
+    const retry = lastBotTurn === key;
+    if (retry && Date.now() - lastBotAt < 2500) return;
+    lastBotTurn = key;
+    lastBotAt = Date.now();
+
+    const move = retry ? null : botMove(board, turn);
     setTimeout(() => {
       void (async () => {
         try {
@@ -113,7 +119,11 @@
   async function addBot(id: BotId) {
     if (busy || !repository) return;
     busy = true;
-    await repository.append('multi/bot-added', { botId: id, name: botName(id) });
+    try {
+      await repository.append('multi/bot-added', { botId: id, name: botName(id) });
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'बॉट नहीं जुड़ा';
+    }
     busy = false;
   }
 
@@ -132,7 +142,11 @@
   async function passTurnAction() {
     if (busy || !myTurn) return;
     busy = true;
-    await repository!.append('multi/passed', {});
+    try {
+      await repository!.append('multi/passed', {});
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'चाल नहीं छूटी';
+    }
     busy = false;
   }
 
@@ -153,7 +167,11 @@
   async function playAgain() {
     if (busy) return;
     busy = true;
-    await repository!.append('multi/restarted', {});
+    try {
+      await repository!.append('multi/restarted', {});
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'नया खेल नहीं बना';
+    }
     busy = false;
   }
 
@@ -207,8 +225,17 @@
   function selectAllOfKind(card: MultiCard) {
     const cards = (me?.hand ?? []).filter((entry) => entry.kind === card.kind);
     if (card.kind === 'ghee') {
+      if (picked.length > 0 || selling.length > 0) {
+        buzz();
+        picked = [];
+        selling = [];
+      }
       gheePicked = cards.map((entry) => entry.id);
       barterTargets = barterTargets.slice(0, gheePicked.length);
+      return;
+    }
+    if (gheePicked.length > 0) {
+      buzz();
       return;
     }
     selling = cards.map((entry) => entry.id);
@@ -235,6 +262,13 @@
 
   function toggleGhee(cardId: string) {
     if (!myTurn) return;
+    // ghee barter is its own move: a buy or sell selection open at the same
+    // time is a wrong move, so buzz and drop that selection
+    if (!gheePicked.includes(cardId) && (picked.length > 0 || selling.length > 0)) {
+      buzz();
+      picked = [];
+      selling = [];
+    }
     gheePicked = gheePicked.includes(cardId)
       ? gheePicked.filter((id) => id !== cardId)
       : [...gheePicked, cardId];
@@ -247,7 +281,11 @@
       barterTargets = barterTargets.filter((id) => id !== cardId);
       return;
     }
-    if (barterTargets.length >= gheePicked.length) return;
+    if (barterTargets.length >= gheePicked.length) {
+      // more cards than pots: a wrong move
+      buzz();
+      return;
+    }
     barterTargets = [...barterTargets, cardId];
   }
 
@@ -262,9 +300,13 @@
       (id) => state?.bazaar.find((card) => card.id === id)?.kind ?? 'ghee'
     );
     play('ghee');
-    await repository!.append('multi/bartered', { cardIds: [...barterTargets], kinds: barterKinds });
-    gheePicked = [];
-    barterTargets = [];
+    try {
+      await repository!.append('multi/bartered', { cardIds: [...barterTargets], kinds: barterKinds });
+      gheePicked = [];
+      barterTargets = [];
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'घी का व्यापार नहीं हुआ';
+    }
     busy = false;
   }
 
@@ -283,6 +325,8 @@
   const eventQueue: EventNote[] = [];
   let eventSeen = 0;
   let eventInit = false;
+  /** which game the counts above belong to - a rematch starts from zero */
+  let eventGame = -1;
   const eventTimers: ReturnType<typeof setTimeout>[] = [];
   let flyX = $state(0);
   let flyY = $state(0);
@@ -294,6 +338,16 @@
     const box = el.getBoundingClientRect();
     flyX = box.left + box.width / 2 - window.innerWidth / 2;
     flyY = box.top + box.height / 2 - window.innerHeight / 2;
+  }
+
+  /** Panel screen par poora nahi dikh raha to use beech me scroll karke lao. */
+  function bringIntoView(selector: string) {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    const visible = box.top >= 0 && box.bottom <= window.innerHeight;
+    if (visible) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function showEvent(note: EventNote) {
@@ -312,7 +366,17 @@
     };
 
     // each event card has its own clip; it fades out over the last second
-    playEvent(note.kind as 'lifafa' | 'mela' | 'mandi' | 'chori');
+    // the dhol clip is mastered much louder, so it sits lower here
+    const EVENT_VOLUME: Record<string, number> = {
+      lifafa: 0.22,
+      mela: 0.5,
+      mandi: 0.5,
+      chori: 0.5
+    };
+    playEvent(
+      note.kind as 'lifafa' | 'mela' | 'mandi' | 'chori',
+      EVENT_VOLUME[note.kind] ?? 0.5
+    );
 
     if (note.kind === 'lifafa') {
       at(1000, () => (eventStage = 1));
@@ -321,7 +385,8 @@
       at(5200, () => stopEvent(1000));
       at(6200, done);
     } else if (note.kind === 'mela') {
-      at(1000, () => (eventStage = 1));
+      // scroll early so the card flies to where the panel will be
+      at(1000, () => { eventStage = 1; bringIntoView('#bhaav-panel'); });
       at(2300, () => { flyTo('#bhaav-panel'); eventStage = 2; });
       at(3300, () => { eventStage = 3; play('card'); });
       at(4800, () => stopEvent(1000));
@@ -333,7 +398,7 @@
       at(5000, () => stopEvent(1000));
       at(6000, done);
     } else if (note.kind === 'chori') {
-      at(1000, () => (eventStage = 1));
+      at(1000, () => { eventStage = 1; bringIntoView('#players-panel'); });
       at(2300, () => { flyTo('#players-panel'); eventStage = 2; });
       at(3400, () => { eventStage = 3; play('card'); });
       at(4800, () => stopEvent(1000));
@@ -410,9 +475,16 @@
 
   $effect(() => {
     const notes = state?.eventNotes ?? [];
-    if (!state) { eventInit = false; eventSeen = 0; return; }
+    if (!state) { eventInit = false; eventSeen = 0; eventGame = -1; return; }
+    // a new game in the same room: its notes start from zero again
+    if (eventInit && eventGame !== state.gameIndex) {
+      eventQueue.length = 0;
+      eventInit = false;
+    }
     // पेज दोबारा खुला हो तो पुराना इवेंट दोबारा मत दिखाओ
-    if (!eventInit) { eventInit = true; eventSeen = notes.length; return; }
+    if (!eventInit) { eventInit = true; eventGame = state.gameIndex; eventSeen = notes.length; return; }
+    // the list can only grow within one game; if it ever shrank, re-sync
+    if (notes.length < eventSeen) eventSeen = notes.length;
     if (notes.length <= eventSeen) return;
     for (let i = eventSeen; i < notes.length; i += 1) eventQueue.push(notes[i]);
     eventSeen = notes.length;
@@ -452,6 +524,9 @@
 
   onMount(() => {
     const timer = setInterval(() => {
+      // an event queued but never shown (a lost timer, a rematch, a hidden tab)
+      // must not be swallowed: show it as soon as the stage is free
+      if (eventQueue.length > 0 && eventStage < 0) nextEvent();
       if (lobby) maybePlayBot(lobby);
     }, 1200);
     return () => clearInterval(timer);
@@ -575,23 +650,43 @@
   async function startGame() {
     if (busy) return;
     busy = true;
-    await repository!.append('multi/started', { rounds: ROUNDS });
+    try {
+      await repository!.append('multi/started', { rounds: ROUNDS });
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'खेल शुरू नहीं हुआ';
+    }
     busy = false;
   }
 
   async function setEventsMode(withEvents: boolean) {
     if (busy || !repository) return;
     busy = true;
-    await repository.append('multi/option', { events: withEvents });
+    try {
+      await repository.append('multi/option', { events: withEvents });
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'विकल्प नहीं बदला';
+    }
     busy = false;
   }
 
   async function leaveRoom() {
     if (busy || !repository) return;
     busy = true;
-    await repository.append('multi/left', {});
+    try {
+      await repository.append('multi/left', {});
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'कमरा नहीं छूटा';
+    }
     busy = false;
     goto('/');
+  }
+
+  // wrong move: buzzer + a red wash over the whole screen
+  let buzzFlash = $state(0);
+
+  function buzz() {
+    play('buzzer');
+    buzzFlash += 1;
   }
 
   function togglePick(id: string) {
@@ -602,7 +697,7 @@
       (entry) => state.bazaar.find((card) => card.id === entry)?.kind === 'ghee'
     );
     if (card?.kind === 'ghee' && !picked.includes(id) && holdsGheePick) {
-      play('buzzer');
+      buzz();
       return;
     }
     picked = picked.includes(id) ? picked.filter((entry) => entry !== id) : [...picked, id];
@@ -612,7 +707,7 @@
     if (busy || !myTurn || picked.length === 0 || !state) return;
     if (!canBuy(state, uid, picked)) {
       // a move the engine will not take - buzz and drop the selection
-      play('buzzer');
+      buzz();
       picked = [];
       return;
     }
@@ -621,18 +716,27 @@
       (id) => state?.bazaar.find((card) => card.id === id)?.kind ?? 'ghee'
     );
     play('card');
-    await repository!.append('multi/bought', { cardIds: [...picked], kinds: boughtKinds });
-    picked = [];
+    try {
+      await repository!.append('multi/bought', { cardIds: [...picked], kinds: boughtKinds });
+      picked = [];
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'खरीद नहीं हुई';
+    }
     busy = false;
   }
 
   function toggleSell(card: MultiCard) {
     if (!myTurn) return;
+    // a ghee pot is being bartered: selling a card at the same time is wrong
+    if (gheePicked.length > 0) {
+      buzz();
+      return;
+    }
     const kindOf = (id: string) => me?.hand.find((entry) => entry.id === id)?.kind;
     const current = selling.length > 0 ? kindOf(selling[0]) : null;
     if (current && card.kind !== current) {
       // one kind per sale: mixing two is a wrong move
-      play('buzzer');
+      buzz();
       selling = [card.id];
       return;
     }
@@ -650,9 +754,14 @@
     sellingOut = [...selling];
     await new Promise((resolve) => setTimeout(resolve, 320));
     play('coin');
-    await repository!.append('multi/sold', { kind, cardIds: [...selling] });
-    sellingOut = [];
-    selling = [];
+    try {
+      await repository!.append('multi/sold', { kind, cardIds: [...selling] });
+      sellingOut = [];
+      selling = [];
+    } catch (cause) {
+      sellingOut = [];
+      error = cause instanceof Error ? cause.message : 'बिक्री नहीं हुई';
+    }
     busy = false;
   }
 
@@ -661,7 +770,11 @@
     const ids = me.hand.filter((card) => card.kind === kind).map((card) => card.id);
     if (ids.length === 0) return;
     busy = true;
-    await repository!.append('multi/sold', { kind, cardIds: ids });
+    try {
+      await repository!.append('multi/sold', { kind, cardIds: ids });
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'बिक्री नहीं हुई';
+    }
     busy = false;
   }
 
@@ -1106,6 +1219,12 @@
     </div>
   {/if}
 
+  {#if buzzFlash > 0}
+    {#key buzzFlash}
+      <div class="buzz-flash" aria-hidden="true"></div>
+    {/key}
+  {/if}
+
   {#if roundBanner}
     <div class="round-banner" role="status">
       <strong>दौर {roundBanner.round}</strong>
@@ -1115,6 +1234,22 @@
 </main>
 
 <style>
+  .buzz-flash {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: #d81e1e;
+    opacity: 0;
+    pointer-events: none;
+    animation: buzz-flash 0.55s ease-in-out;
+  }
+  @keyframes buzz-flash {
+    0% { opacity: 0; }
+    35% { opacity: 0.3; }
+    65% { opacity: 0.3; }
+    100% { opacity: 0; }
+  }
+
   main { max-width: 76rem; margin: 0 auto; padding: 1.1rem; display: grid; gap: 0.9rem; font-size: 1.02rem; }
   header { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
   h1 { font-family: var(--font-display); font-size: 1.3rem; margin: 0; }
@@ -1330,11 +1465,14 @@
   }
   .ev-overlay.fly .ev-face { animation: none; }
   .ev-line { margin: 0; font-size: 1.25rem; font-weight: 700;
-             color: rgb(var(--ev-rgb)); text-align: center; }
+             color: rgb(var(--ev-rgb)); text-align: center;
+             background: #0a1c33; padding: 0.35rem 1rem; border-radius: 0.7rem;
+             border: 1px solid rgb(var(--ev-rgb) / 45%);
+             box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 45%); }
   .ev-gifts { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; }
   .ev-gift { display: inline-flex; align-items: center; gap: 0.35rem;
              padding: 0.35rem 0.75rem; border-radius: 99rem;
-             background: var(--surface); color: var(--ink);
+             background: #0a1c33; color: #eaf1ff;
              border: 1px solid rgb(var(--ev-rgb)); font-weight: 600;
              animation: ev-gift-in 420ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
              animation-delay: calc(var(--i, 0) * 150ms); }
@@ -1397,7 +1535,7 @@
   }
   .mode-tag { font-size: 0.95rem; padding: 0.2rem 0.7rem; border-radius: 99rem;
               border: 1px solid var(--line); opacity: 0.85; }
-  .rules-mini { width: min(38rem, 100%); margin: 1rem auto; padding: 0.9rem 1rem;
+  .rules-mini { box-sizing: border-box; width: min(38rem, 100%); margin: 1rem auto; padding: 0.9rem 1rem;
                 background: #133c6c; color: #fff; border-radius: var(--radius);
                 box-shadow: var(--shadow); text-align: center; }
   .rules-mini h2 { margin: 0 0 0.65rem; font-family: var(--font-display); font-size: 1.25rem; color: #ffdd84; }

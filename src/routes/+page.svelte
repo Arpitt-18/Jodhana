@@ -130,6 +130,7 @@
   by <a href="https://aankhepoetry.in" target="_blank" rel="noreferrer">Aankhe</a>
   (aankhepoetry.in)
 </footer>
+    <a class="thanks-link" href="dhanyavaad">धन्यवाद</a>
   </section>
 </main>
 
@@ -145,43 +146,15 @@
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
-    width: min(29rem, 100%);
+    box-sizing: border-box;
+    width: min(26rem, 100%);
     padding: clamp(1.4rem, 5vw, 2.4rem);
-    border: 1px solid rgb(255 221 132 / 22%);
+    border: 1px solid var(--line);
     border-radius: 1.6rem;
-    background: #133c6c;
-    color: #ffdd84;
+    background: var(--surface-soft);
     box-shadow: var(--shadow-lg);
     text-align: center;
   }
-
-  /* the intro card has its own fixed colours, light or dark theme */
-  .hero h1,
-  .hero .lede,
-  .hero label,
-  .hero .hint { color: #ffdd84; }
-  .hero .eyebrow { color: #ffdd84; opacity: 0.75; }
-  .hero input {
-    background: #0f2f57;
-    border-color: rgb(255 221 132 / 30%);
-    color: #ffdd84;
-  }
-  .hero input::placeholder { color: rgb(255 221 132 / 55%); }
-  .hero button,
-  .hero button.secondary {
-    background: #234a79;
-    color: #ffdd84;
-    border-color: rgb(255 221 132 / 25%);
-  }
-  .hero .rules-link {
-    background: rgb(255 221 132 / 12%);
-    border-color: #ffdd84;
-    color: #ffdd84;
-  }
-  .hero .rules-link:hover { background: rgb(255 221 132 / 22%); }
-  .hero .split::before,
-  .hero .split::after { background: rgb(255 221 132 / 25%); }
-  .hero .credit { color: #ffdd84; }
 
   .theme-toggle {
     position: fixed;
@@ -213,6 +186,21 @@
     font-weight: 600;
   }
   .rules-link:hover { background: rgb(201 162 39 / 20%); }
+
+  .thanks-link {
+    align-self: center;
+    margin-top: 0.3rem;
+    padding: 0.3rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 99rem;
+    background: transparent;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    opacity: 0.8;
+  }
+  .thanks-link:hover { opacity: 1; border-color: var(--brass); }
   .rules-link[aria-disabled='true'] { opacity: 0.55; pointer-events: none; }
   .theme-toggle.sound { inset-inline-end: 1rem; padding: 0.45rem 0.7rem; }
   .theme-toggle:hover {

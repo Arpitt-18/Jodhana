@@ -166,11 +166,13 @@ function randomLegalMove(state: MultiState, uid: string): BotMove | null {
 
   const moves: BotMove[] = [];
   for (const card of state.bazaar) {
+    // event cards are never for sale, and a second ghee cannot be bought
+    if (isEventKind(card.kind)) continue;
     if (priceOf(state, card.kind) <= player.coins) moves.push(buyMove([card]));
   }
   for (const [kind, cards] of byKind(state, uid)) {
     if (kind === 'ghee') continue;
-    if (canSell(state, uid, kind, [cards[0].id])) moves.push(sellMove(state, uid, kind, [cards[0].id]));
+    if (canSell(state, uid, kind, [cards[0].id])) moves.push(sellMove(state, uid, kind, [cards[0]]));
   }
   if (gheeInHand(state, uid)) {
     for (const card of state.bazaar) {
