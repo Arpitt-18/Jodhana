@@ -243,8 +243,8 @@ denied and silently dropped.
 
 ---
 
-Made with [Sarvam AI](https://sarvam.ai) by [Aankhe](https://aankhepoetry.in)
-(aankhepoetry.in).
+Made with [Sarvam AI](https://sarvam.ai) by [Aankhe](https://aankhen.in)
+(aankhen.in).
 
 Built on the shoulders of [anicolao/jaipur](https://github.com/anicolao/jaipur)
 by Alex Nicolaou (GPL-3.0), whose rules engine, event model and market screens
@@ -261,8 +261,10 @@ HTTP server on the phone, and everyone on the same WiFi opens
 
 - `src/lib/lan.ts` - the LAN repository (same interface as the Firestore one)
 - `scripts/lan-server.mjs` - the same server in Node, for a laptop (`npm run lan`)
-- `android/` - the app: menu (ऑनलाइन / ऑफ़लाइन), WebView + `LanServer.java`,
+- `android/` - the Android app: menu (ऑनलाइन / ऑफ़लाइन), WebView + `LanServer.java`,
   built by `android/build-apk.sh`
+- `ios/` - the iOS app (Swift, needs Xcode on a Mac): same menu, WKWebView +
+  `LanServer.swift`, see `ios/README.md`
 
 The page notices it is being served by a LAN server (`GET /api/ping`) and swaps
 Firebase for the local relay. The engine and the reducer do not change.

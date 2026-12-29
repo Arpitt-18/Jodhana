@@ -2,7 +2,7 @@
 
 The app opens on a small menu with the two ways to play kept apart:
 
-1. **ऑनलाइन खेल** - the game from the internet (`https://jodhana.aankhepoetry.in`),
+1. **ऑनलाइन खेल** - the game from the internet (`https://jodhana.aankhen.in`),
    backed by Firebase. Anyone with the room code can join from anywhere.
 2. **ऑफ़लाइन खेल (यही WiFi)** - no internet. One phone is the host: the app runs
    a small HTTP server on it and serves the whole game. The others install the

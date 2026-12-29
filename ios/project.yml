@@ -1,0 +1,36 @@
+# XcodeGen spec - `brew install xcodegen && xcodegen generate`
+# (or create the app by hand in Xcode: File > New > Project > iOS App)
+name: Jodhana
+options:
+  bundleIdPrefix: in.aankhen
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+targets:
+  Jodhana:
+    type: application
+    platform: iOS
+    sources:
+      - path: Jodhana
+        excludes:
+          - Info.plist
+          - www
+      # the built site, copied here by ios/build.sh, as a folder reference
+      # (so it lands in the app bundle as www/)
+      - path: Jodhana/www
+        type: folder
+        buildPhase: resources
+        optional: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: in.aankhen.jodhana
+        PRODUCT_NAME: Jodhana
+        INFOPLIST_FILE: Jodhana/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"

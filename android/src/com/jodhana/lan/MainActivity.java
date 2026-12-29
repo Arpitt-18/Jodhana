@@ -27,7 +27,7 @@ import android.widget.Toast;
  *                 address.
  */
 public class MainActivity extends Activity {
-  private static final String ONLINE_URL = "https://jodhana.aankhepoetry.in/";
+  private static final String ONLINE_URL = "https://jodhana.aankhen.in/";
 
   private WebView web;
   private LanServer server;

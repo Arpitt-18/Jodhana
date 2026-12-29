@@ -12,3 +12,9 @@ test-results/
 android/build/
 android/debug.keystore
 Jodhana.apk
+ios/Jodhana/www/
+ios/build-sim/
+ios/build-device/
+ios/Jodhana.xcodeproj/
+ios/Jodhana.xcarchive/
+ios/export/

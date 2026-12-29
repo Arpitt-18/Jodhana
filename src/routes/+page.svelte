@@ -127,8 +127,8 @@
     </button>
     <footer class="credit">
   Made with <a href="https://sarvam.ai" target="_blank" rel="noreferrer">Sarvam AI</a>
-  by <a href="https://aankhepoetry.in" target="_blank" rel="noreferrer">Aankhe</a>
-  (aankhepoetry.in)
+  by <a href="https://aankhen.in" target="_blank" rel="noreferrer">Aankhe</a>
+  (aankhen.in)
 </footer>
     <a class="thanks-link" href="dhanyavaad">धन्यवाद</a>
   </section>

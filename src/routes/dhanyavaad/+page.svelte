@@ -67,7 +67,7 @@
       </li>
       <li>
         <strong>Aankhe</strong> - लेखक
-        (<a href="https://aankhepoetry.in" target="_blank" rel="noreferrer">aankhepoetry.in</a>)
+        (<a href="https://aankhen.in" target="_blank" rel="noreferrer">aankhen.in</a>)
       </li>
     </ul>
 

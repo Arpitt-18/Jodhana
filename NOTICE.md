@@ -121,8 +121,8 @@ the same GPL-3.0 licence.
 
 ---
 
-Made with [Sarvam AI](https://sarvam.ai) by [Aankhe](https://aankhepoetry.in)
-(aankhepoetry.in).
+Made with [Sarvam AI](https://sarvam.ai) by [Aankhe](https://aankhen.in)
+(aankhen.in).
 
 Built on the shoulders of [anicolao/jaipur](https://github.com/anicolao/jaipur)
 by Alex Nicolaou (GPL-3.0), whose rules engine, event model and market screens
